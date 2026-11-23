@@ -1,7 +1,9 @@
 # ITER-052: Public Zoom self-registration with bishopric approval
 
 **Type:** Feature
-**Status:** In Progress
+**Status:** Completed
+**Completed:** 2026-11-23
+**Commit:** 6b8006b + b1bcbbf + 3c0ccc2
 **Plan:** plans/zoom-self-registration.md
 **Created:** 2026-10-27
 **Group:** GROUP-05 — Zoom stream: remote controls and invitees

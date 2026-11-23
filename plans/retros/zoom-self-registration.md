@@ -2,7 +2,7 @@
 id: zoom-self-registration
 type: feature
 iter: ITER-052
-commits: ["6b8006b", "b1bcbbf"]
+commits: ["6b8006b", "b1bcbbf", "3c0ccc2"]
 date: 2026-10-31
 files:
   - supabase/migrations/096_zoom_self_registration.sql
@@ -137,7 +137,7 @@ Full suite 363 files / 5367 tests passed before the walk fix; `registrationAppro
 after it. Lint clean (5 old warnings elsewhere), typecheck and harness typecheck clean, production
 build succeeded, migration 098 applied with `db:push`.
 
-## z3c — emails (pending commit)
+## z3c — emails (3c0ccc2)
 
 The registrant is emailed when the request arrives (with their status page), when approved (their
 join link, or "your link is on its way" from an empty pool), and when declined (the status page's
