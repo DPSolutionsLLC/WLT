@@ -1820,6 +1820,15 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   `declinedWithMessage`, because `writeAuditLog()` redacts any key containing "note". A "member"
   sign-up puts "Match ___ to the roster" on every bishopric member's To Do (`todos.zoom_registration_id`,
   no checkbox, not deletable while open); the first match closes every copy, and a decline closes them.
+  **z3c (2026-11-22): the emails go AFTER the write and never change its answer**
+  (`lib/email/zoomRegistrationEmails.ts` over `lib/email/sendEmails.ts`, the generic loop). A request
+  needing approval always emails every serving bishopric member; an automatic one only if
+  `email_bishopric_on_new`. **The bishopric email carries a NAME and nothing else** (P14). The
+  registrant is emailed on arrival, approval (`buildJoinLinkEmail()`, the Email it message) and
+  decline (`DECLINED_STATUS_SENTENCE`). **Only at submit can an email carry the status-page link** —
+  the token is stored hashed (P6) — so a later decision's email carries the join link itself. The
+  approval route answers `email`, a sentence the Sign-ups panel shows when a registrant could not be
+  emailed.
   **A question can be a FOLLOW-UP to a yes/no question (migration 097,
   `zoom_registration_questions.shown_when_yes_to`)**, asked only when that question is answered Yes —
   decided walking scenario 097 so that an **address is asked only of somebody who wants the

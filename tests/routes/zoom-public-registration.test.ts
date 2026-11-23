@@ -5,6 +5,8 @@
 // The server client factory is still mocked (the route's imports reach it), but nothing here acts
 // as anybody. Every negative-path body is otherwise VALID, so it is refused for the reason under
 // test and not by an earlier check (the global rule).
+//
+// lib/email/resend.ts is replaced (z3c) so nothing reaches a real inbox; every send is recorded.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { anonClient } from "@/tests/helpers/asRole";
@@ -16,6 +18,23 @@ vi.mock("@/lib/supabase/server", async () => {
   const { serverClientMock } = await import("@/tests/helpers/routeClient");
   return serverClientMock();
 });
+
+type SentEmail = { to: string[]; subject: string; text: string; html?: string };
+
+const mail = vi.hoisted(() => ({ refuse: false, sends: [] as SentEmail[] }));
+
+vi.mock("@/lib/email/resend", () => ({
+  emailConfiguration: () => ({ configured: true, fromAddress: "zoom@example.org" }),
+  getResendClient: () => ({
+    emails: {
+      send: async (message: SentEmail) => {
+        if (mail.refuse) return { data: null, error: { name: "validation_error", message: "Refused" } };
+        mail.sends.push(message);
+        return { data: { id: "test" }, error: null };
+      },
+    },
+  }),
+}));
 
 const URL_BASE = "http://localhost/api/public/zoom-registrations";
 const SECRET_NAME = "Quinn Marlowe-Testperson";
@@ -52,7 +71,11 @@ describe("POST /api/public/zoom-registrations", () => {
     return readResponse(await POST(jsonRequest(URL_BASE, { method: "POST", body })));
   }
 
-  async function setSettings(fields: { is_open?: boolean; auto_approve?: boolean }) {
+  async function setSettings(fields: {
+    is_open?: boolean;
+    auto_approve?: boolean;
+    email_bishopric_on_new?: boolean;
+  }) {
     const { error } = await fixtures.service
       .from("zoom_registration_settings")
       .update(fields)
@@ -140,8 +163,10 @@ describe("POST /api/public/zoom-registrations", () => {
 
   beforeEach(async () => {
     await clearWard();
-    await setSettings({ is_open: true, auto_approve: true });
+    await setSettings({ is_open: true, auto_approve: true, email_bishopric_on_new: true });
     await fillPool(2);
+    mail.refuse = false;
+    mail.sends = [];
   });
 
   afterAll(async () => {
@@ -398,5 +423,91 @@ describe("POST /api/public/zoom-registrations", () => {
     ]) {
       expect(serialised).not.toContain(secret);
     }
+  });
+  describe("emails (z3c)", () => {
+    const bishopricEmails = () =>
+      [fixtures.user("bishop"), fixtures.user("counselor1"), fixtures.user("counselor2")]
+        .map((user) => user.email)
+        .sort();
+
+    const sentTo = (subjectStart: string) =>
+      mail.sends
+        .filter((message) => message.subject.startsWith(subjectStart))
+        .flatMap((message) => message.to)
+        .sort();
+
+    it("with approvals on, tells the registrant it arrived and asks every bishopric member", async () => {
+      await setSettings({ auto_approve: false });
+      const { status } = await submit(
+        validBody({ displayName: SECRET_NAME, phone: SECRET_PHONE, email: SECRET_EMAIL }),
+      );
+      expect(status).toBe(201);
+
+      expect(sentTo("We got your request")).toEqual([SECRET_EMAIL]);
+      expect(sentTo(`New stream sign-up: ${SECRET_NAME}`)).toEqual(bishopricEmails());
+
+      const toBishopric = mail.sends.filter((message) => message.subject.startsWith("New stream sign-up"));
+      for (const message of toBishopric) {
+        expect(message.text).toContain("Waiting for your approval.");
+        for (const secret of [SECRET_PHONE, "5558675309", SECRET_EMAIL, "A friend"]) {
+          expect(`${message.subject}${message.text}`).not.toContain(secret);
+        }
+      }
+    });
+
+    it("approved automatically: emails the registrant their join link", async () => {
+      await submit(validBody({ email: SECRET_EMAIL }));
+
+      const toRegistrant = mail.sends.filter((message) => message.to.includes(SECRET_EMAIL));
+      expect(toRegistrant).toHaveLength(1);
+      expect(toRegistrant[0]?.subject).toMatch(/^Your link to watch /);
+      expect(toRegistrant[0]?.text).toMatch(/https:\/\/zoom\.us\/w\//);
+      expect(sentTo("New stream sign-up")).toEqual(bishopricEmails());
+      expect(mail.sends.find((message) => message.subject.startsWith("New stream"))?.text).toContain(
+        "Approved automatically.",
+      );
+    });
+
+    it("approved automatically with the bishopric switch off: emails only the registrant", async () => {
+      await setSettings({ email_bishopric_on_new: false });
+      await submit(validBody({ email: SECRET_EMAIL }));
+
+      expect(sentTo("New stream sign-up")).toEqual([]);
+      expect(mail.sends.map((message) => message.to)).toEqual([[SECRET_EMAIL]]);
+    });
+
+    it("a held request still emails the bishopric even with the switch off", async () => {
+      await setSettings({ email_bishopric_on_new: false });
+      const phone = uniquePhone();
+      await submit(validBody({ phone }));
+      mail.sends = [];
+      await submit(validBody({ phone, displayName: "Held Repeat" }));
+
+      expect(sentTo("New stream sign-up: Held Repeat")).toEqual(bishopricEmails());
+    });
+
+    it("approved with an empty pool: tells the registrant the link is on its way", async () => {
+      await fixtures.service.from("zoom_join_links").delete().eq("ward_id", fixtures.wardAId);
+      await submit(validBody({ email: SECRET_EMAIL }));
+      expect(sentTo("You're approved to watch")).toEqual([SECRET_EMAIL]);
+    });
+
+    it("sends nothing to a registrant who gave no email", async () => {
+      await submit(validBody());
+      expect(mail.sends.every((message) => !message.subject.startsWith("Your link"))).toBe(true);
+    });
+
+    it("a refused email leaves the sign-up saved and the answer unchanged", async () => {
+      mail.refuse = true;
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const { status, body } = await submit(validBody({ email: SECRET_EMAIL }));
+        expect(status).toBe(201);
+        expect((await registrationFor(body.statusUrl as string))?.status).toBe("approved");
+        expect(JSON.stringify(errors.mock.calls)).not.toContain(SECRET_EMAIL);
+      } finally {
+        errors.mockRestore();
+      }
+    });
   });
 });

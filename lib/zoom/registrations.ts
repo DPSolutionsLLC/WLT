@@ -81,7 +81,7 @@ export function phoneDigits(phone: string): string {
   return digits;
 }
 
-type WardPage = { wardId: string; slug: string; autoApprove: boolean };
+type WardPage = { wardId: string; slug: string; autoApprove: boolean; emailBishopricOnNew: boolean };
 
 async function resolveOpenPage(slug: string, service: Client): Promise<WardPage> {
   const { data: page, error } = await service
@@ -101,7 +101,7 @@ async function resolveOpenPage(slug: string, service: Client): Promise<WardPage>
   const [settings, release] = await Promise.all([
     service
       .from("zoom_registration_settings")
-      .select("is_open, auto_approve")
+      .select("is_open, auto_approve, email_bishopric_on_new")
       .eq("ward_id", page.ward_id)
       .maybeSingle(),
     service
@@ -123,7 +123,12 @@ async function resolveOpenPage(slug: string, service: Client): Promise<WardPage>
   const zoomReleased = !release.data || release.data.released_modules.includes("zoom");
   if (!settings.data?.is_open || !zoomReleased) throw new RegistrationClosedError();
 
-  return { wardId: page.ward_id, slug: page.slug, autoApprove: settings.data.auto_approve };
+  return {
+    wardId: page.ward_id,
+    slug: page.slug,
+    autoApprove: settings.data.auto_approve,
+    emailBishopricOnNew: settings.data.email_bishopric_on_new,
+  };
 }
 
 async function readAskedQuestions(wardId: string, service: Client): Promise<AskedQuestion[]> {
@@ -354,7 +359,10 @@ export type SubmitResult =
       token: string;
       status: ZoomRegistrationStatus;
       heldReason: ZoomRegistrationHeldReason | null;
+      // Null until approved.
+      inviteeId: string | null;
       linkGiven: boolean;
+      emailBishopricOnNew: boolean;
       waitingTodoIds: string[];
       matchTodoIds: string[];
       referred: boolean;
@@ -410,6 +418,7 @@ export async function submitRegistration(
     slug: page.slug,
     token,
     referred: referredBy !== null,
+    emailBishopricOnNew: page.emailBishopricOnNew,
   };
 
   const createMatchTodos = async (approved: boolean): Promise<string[]> => {
@@ -429,7 +438,15 @@ export async function submitRegistration(
 
   if (decision.kind === "pending") {
     const matchTodoIds = await createMatchTodos(false);
-    return { ...base, status: "pending", heldReason, linkGiven: false, waitingTodoIds: [], matchTodoIds };
+    return {
+      ...base,
+      status: "pending",
+      heldReason,
+      inviteeId: null,
+      linkGiven: false,
+      waitingTodoIds: [],
+      matchTodoIds,
+    };
   }
 
   let approved: ApproveResult;
@@ -472,6 +489,7 @@ export async function submitRegistration(
     ...base,
     status: "approved",
     heldReason: null,
+    inviteeId: approved.inviteeId,
     linkGiven: approved.joinLinkId !== null,
     waitingTodoIds,
     matchTodoIds,

@@ -59,7 +59,7 @@ modules exist; the detailed sections further down describe each one.
 | To Do | ✅ P5 | Module 18 — the spine four other modules hang off |
 | My Appointments | ✅ P5 | Module 19 — visits, scheduled to-dos and youth sign-ups in one list |
 | Message | 🔜 P10 | **Newly in scope 2026-09-20** |
-| Zoom | 🟡 ITER-051, ITER-053, ITER-052 | Each leader's stream Remote control, the link pool and invitees, and public sign-ups (first slice) are built; stream attendance is P10, with a named infrastructure risk |
+| Zoom | 🟡 ITER-051, ITER-053, ITER-052 | Each leader's stream Remote control, the link pool and invitees, and public sign-ups with approvals and emails are built; stream attendance is P10, with a named infrastructure risk |
 
 ### Finance & Admin
 
@@ -1206,7 +1206,7 @@ sacrament meeting** button and the link behind it; it is off, with a sentence, w
 email address on file or the app's email is not set up. Every message points straight at Zoom, so
 moving the app to a new domain changes none of them.
 
-### Sign-ups — built (ITER-052, slices 1–2)
+### Sign-ups — built (ITER-052)
 
 A **public page**, reached by a QR code or a shared link, where anyone can ask for a link to watch
 the stream. They give their name, phone, an optional email, say whether they are a member of the
@@ -1236,8 +1236,15 @@ declines on one member's word, with an optional private note only the bishopric 
 sees the kind sentence and may sign up again. If a member of the bishopric is released while a
 request waits on them, **Finish approval** approves it. A person who says they are a member of the
 ward puts **Match ___ to the roster** on each bishopric member's To Do; matching them on the card
-closes every copy. The clerk and executive secretary see the same cards without the buttons. Emails
-come next.
+closes every copy. The clerk and executive secretary see the same cards without the buttons.
+
+**Emails.** A person who gave an address is emailed when their request arrives (with their status
+page), when they are approved (their own join link, or "your link is on its way" if the pool is
+empty), and when they are declined (the same kind sentence, no reason). Every serving member of the
+bishopric is emailed about each request that needs their approval, and — if **Email the bishopric**
+is on in Settings — about each one approved automatically. That email names the person and nothing
+else: no phone, no email, no answers. An email that cannot be sent never undoes the sign-up or the
+decision; the card says so, and the person's status page has it either way.
 
 ---
 

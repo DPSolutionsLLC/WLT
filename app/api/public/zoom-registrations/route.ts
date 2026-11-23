@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/audit/writeAuditLog";
 import { readJsonBody, respondToRouteError } from "@/lib/auth/routeErrors";
+import { emailAfterSubmit } from "@/lib/email/zoomRegistrationEmails";
 import { resolveSiteUrl } from "@/lib/program/queries";
 import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { publicRegistrationSchema } from "@/lib/validation/zoomRegistration";
@@ -21,6 +22,9 @@ import { statusPagePath, statusPageUrl } from "@/lib/zoom/registrationTokens";
 //
 // NEVER LOG THE BODY. The audit row carries ids and booleans only — no name, phone, email, answer,
 // token or referral code — and `user_id` is null: a member of the public did this.
+//
+// EMAIL COMES AFTER THE WRITE AND NEVER CHANGES THE ANSWER (z3c). emailAfterSubmit() does not throw
+// and logs any failure against the registration id; the person has their status page either way.
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +94,20 @@ export async function POST(request: Request) {
           matchTodoIds: result.matchTodoIds,
           referred: result.referred,
         },
+      },
+      service,
+    );
+
+    await emailAfterSubmit(
+      {
+        wardId: result.wardId,
+        registrationId: result.registrationId,
+        displayName: input.displayName,
+        registrantEmail: input.email,
+        status: result.status === "approved" ? "approved" : "pending",
+        inviteeId: result.inviteeId,
+        statusUrl: statusPageUrl(resolveSiteUrl(), result.slug, result.token),
+        emailBishopricOnNew: result.emailBishopricOnNew,
       },
       service,
     );

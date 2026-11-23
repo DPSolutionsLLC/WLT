@@ -4,6 +4,7 @@ import { ContextualBackLink } from "@/components/layout/ContextualBackLink";
 import { listBishopricUsers } from "@/lib/calendar/queries";
 import { NotPermitted } from "@/components/ui/NotPermitted";
 import { can, resolveRoleAccess } from "@/lib/auth/permissions";
+import { emailConfiguration } from "@/lib/email/resend";
 import { requireSessionUser } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/service";
@@ -99,6 +100,7 @@ export default async function ZoomPage({ searchParams }: ZoomPageProps) {
             ? registrationPageUrl(siteUrl, registrationSettings.slug)
             : null,
           siteIsTemporary: siteUrl !== null && new URL(siteUrl).hostname.endsWith(".vercel.app"),
+          emailConfigured: emailConfiguration().configured,
           questions,
           canManageQuestions: canManageRegistrationQuestions(user, roleAccess),
           bishopric: (bishopric ?? []).map((member) => ({

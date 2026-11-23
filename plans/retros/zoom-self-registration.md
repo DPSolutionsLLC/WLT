@@ -40,7 +40,10 @@ files:
   - app/(app)/zoom/MatchRegistrationModal.tsx
   - app/(app)/todos/TodoCard.tsx
   - types/domain.ts
-related: [zoom-link-pool-and-invitees, zoom-remote-links, program-c-public-pages, released-modules-per-ward]
+  - lib/email/sendEmails.ts
+  - lib/email/zoomRegistrationEmails.ts
+  - app/(app)/zoom/RegistrationsPanel.tsx
+related: [zoom-link-pool-and-invitees, zoom-remote-links, program-c-public-pages, released-modules-per-ward, zoom-link-email-and-text, custom-domain-and-email-sender]
 ---
 
 ## What was done
@@ -133,3 +136,51 @@ bishopric list; the first match (or a decline) closes every copy.
 Full suite 363 files / 5367 tests passed before the walk fix; `registrationApprovals.test.ts` 10/10
 after it. Lint clean (5 old warnings elsewhere), typecheck and harness typecheck clean, production
 build succeeded, migration 098 applied with `db:push`.
+
+## z3c — emails (pending commit)
+
+The registrant is emailed when the request arrives (with their status page), when approved (their
+join link, or "your link is on its way" from an empty pool), and when declined (the status page's
+kind sentence). Every serving bishopric member is emailed about each request that needs approval,
+and about an automatic one when **Email the bishopric** is on. Email went live the same day
+(`custom-domain-and-email-sender`), so these send for real in production.
+
+### Key decisions
+- **After the write, never changing its answer.** `emailAfterSubmit()` and
+  `emailRegistrantAfterDecision()` never throw; the public route logs failures by registration id
+  and says nothing to the public, and the approval route returns `email`, a sentence the Sign-ups
+  panel shows (held on the panel, because a decided card moves from Waiting to Recent and remounts).
+- **A request HELD by a cap emails the bishopric even with the switch off** — it needs their
+  approval just as one under "approvals on" does. The plan named only the two switch states.
+- **The approved email IS the Email it message** (`buildJoinLinkEmail()`), not a fourth builder:
+  one mechanism, the link behind a button with the "just for you" line.
+- **The bishopric email takes only a name** as input, so it cannot carry a phone, email or answer.
+
+### Differed from the plan
+- **The plan's approved email carried "their status page link". It cannot after submit:** only
+  the token's SHA-256 is stored (P6), so the bishopric's later approval has no token to build a link
+  from. That email carries the join link itself; the arrival email (sent at submit, when the token
+  is still in hand) carries the status page.
+- **`sendTextEmails` became `sendEmails`**, with an optional `html`, because the approved email has
+  an HTML button. `notConfigured` is a boolean; each caller words its own sentence.
+- `meetingName` and `NO_REPLY_SENTENCE` are now exported from `lib/zoom/joinLinkMessage.ts` so the
+  sign-up emails name the meeting the same way.
+
+### Follow-ups (not built)
+- **Music's emails could delegate to `sendEmails()`** (the second time the loop is needed).
+- **A link given later from an empty pool is not emailed automatically** (D4's "emailed
+  automatically" covers the approval itself). The giver can press **Email it** on the hand-out.
+- The `RegistrationFollowUpError` path (saved, follow-up failed) sends no email; the request is on
+  the Sign-ups tab with its count.
+
+### Validation
+- `npm run lint` — 0 errors (the 5 older warnings, none in z3c files). `npm run typecheck` and
+  `npm run harness:typecheck` clean.
+- New suites: `tests/lib/sendEmails.test.ts` (6), `tests/lib/zoomRegistrationEmails.test.ts` (13);
+  extended route suites `zoom-public-registration` + `zoom-registration-approvals` (37 together).
+- `npm test` — 5922 of 5924 on the first run. The 2 failures were
+  `tests/db/notification-triggers-seed.test.ts`, caused by this slice's edit script writing CRLF line
+  endings into SPEC.md (the parser's `--.*$` does not cross a carriage return). Every edited file was put back
+  to LF and the file then passed 16/16. **Lesson: write files with `newline=""` / LF on this Windows
+  machine; `.gitattributes` normalizes on commit, but a test that reads the working copy does not.**
+- `npm run build` — passed. No migration; no harness scenario (none named for z3c).

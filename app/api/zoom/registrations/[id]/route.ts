@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/lib/auth/errors";
 import { resolveRoleAccess } from "@/lib/auth/permissions";
 import { readJsonBody, respondToRouteError } from "@/lib/auth/routeErrors";
 import { requireSessionUser } from "@/lib/auth/session";
+import { emailRegistrantAfterDecision } from "@/lib/email/zoomRegistrationEmails";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { ZoomLinkWriteError } from "@/lib/todos/zoomLinks";
@@ -20,6 +21,9 @@ import { createWaitingLinkTodosForBishopric, readRegistration } from "@/lib/zoom
 // `zoom_registrations` has no write policy, so canManageInvitees() here is the write boundary and
 // every write is the service role. The note is private to the bishopric (migration 098): it is
 // never returned and never audited — the audit row says only whether there was one.
+//
+// A decision is emailed to the registrant AFTER the write (z3c). The email never changes the answer:
+// `email` is a sentence for the card when it could not be sent, or null.
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -62,7 +66,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         declinedWithMessage: note !== null,
         closedTodoIds: result.closedTodoIds,
       });
-      return NextResponse.json({ registration: await readRegistration(ids, service) });
+      const email = await emailRegistrantAfterDecision(
+        {
+          ...ids,
+          displayName: current.displayName,
+          registrantEmail: current.email,
+          decision: "declined",
+          inviteeId: null,
+        },
+        service,
+      );
+      return NextResponse.json({ registration: await readRegistration(ids, service), email });
     }
 
     const result = await respondToRegistration(
@@ -111,9 +125,21 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         }
       }
       await auditApproved(waitingTodoIds);
+
+      const email = await emailRegistrantAfterDecision(
+        {
+          ...ids,
+          displayName: current.displayName,
+          registrantEmail: current.email,
+          decision: "approved",
+          inviteeId: result.inviteeId,
+        },
+        service,
+      );
+      return NextResponse.json({ registration: await readRegistration(ids, service), email });
     }
 
-    return NextResponse.json({ registration: await readRegistration(ids, service) });
+    return NextResponse.json({ registration: await readRegistration(ids, service), email: null });
   } catch (error) {
     return respondToRouteError(error, {
       route: "PATCH /api/zoom/registrations/[id]",

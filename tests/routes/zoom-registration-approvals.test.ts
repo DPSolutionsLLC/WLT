@@ -4,7 +4,8 @@
 // Approval is unanimous among whoever serves in the bishopric at the moment of each answer, and any
 // one member may decline. Only the server client factory is mocked, so each request runs as the
 // acting user (tests/helpers/routeClient.ts). Every sign-up here is seeded PENDING and otherwise
-// valid, so each refusal is refused for the reason under test.
+// valid, so each refusal is refused for the reason under test. lib/email/resend.ts is replaced
+// (z3c) so nothing reaches a real inbox and "is email set up" can be switched.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { actAs, jsonRequest, readResponse } from "@/tests/helpers/routeClient";
@@ -16,7 +17,28 @@ vi.mock("@/lib/supabase/server", async () => {
   return serverClientMock();
 });
 
+type SentEmail = { to: string[]; subject: string; text: string; html?: string };
+
+const mail = vi.hoisted(() => ({ configured: true, refuse: false, sends: [] as SentEmail[] }));
+
+vi.mock("@/lib/email/resend", () => ({
+  emailConfiguration: () =>
+    mail.configured
+      ? { configured: true, fromAddress: "zoom@example.org" }
+      : { configured: false, reason: "Not configured in this test." },
+  getResendClient: () => ({
+    emails: {
+      send: async (message: SentEmail) => {
+        if (mail.refuse) return { data: null, error: { name: "validation_error", message: "Refused" } };
+        mail.sends.push(message);
+        return { data: { id: "test" }, error: null };
+      },
+    },
+  }),
+}));
+
 const BASE = "http://localhost/api/zoom/registrations";
+const REGISTRANT_EMAIL = "registrant.private@example.org";
 const PRIVATE_NOTE = "Spoke with their family already — Bertha";
 
 async function answer(id: string, body: unknown) {
@@ -136,6 +158,9 @@ describe("PATCH /api/zoom/registrations/[id]", () => {
   beforeEach(async () => {
     await clearWard();
     await seedLinks(1);
+    mail.configured = true;
+    mail.refuse = false;
+    mail.sends = [];
   });
 
   afterAll(async () => {
@@ -321,5 +346,81 @@ describe("PATCH /api/zoom/registrations/[id]", () => {
     const { status } = await respondAs("bishop", id, { action: "maybe" });
     expect(status).toBe(400);
     expect((await registrationRow(id)).status).toBe("pending");
+  });
+  describe("emails to the registrant (z3c)", () => {
+    async function approveByAll(id: string) {
+      await respondAs("bishop", id, { action: "approve" });
+      await respondAs("counselor1", id, { action: "approve" });
+      return respondAs("counselor2", id, { action: "approve" });
+    }
+
+    it("the last approval emails them their join link; earlier ones email nothing", async () => {
+      const id = await seedRegistration({ email: REGISTRANT_EMAIL });
+      await respondAs("bishop", id, { action: "approve" });
+      await respondAs("counselor1", id, { action: "approve" });
+      expect(mail.sends).toEqual([]);
+
+      const { status, body } = await respondAs("counselor2", id, { action: "approve" });
+      expect(status).toBe(200);
+      expect(body.email).toBeNull();
+      expect(mail.sends).toHaveLength(1);
+      expect(mail.sends[0]?.to).toEqual([REGISTRANT_EMAIL]);
+      expect(mail.sends[0]?.subject).toMatch(/^Your link to watch /);
+      expect(mail.sends[0]?.text).toMatch(/https:\/\/zoom\.us\/w\//);
+    });
+
+    it("approved with an empty pool: says the link is on its way", async () => {
+      await fixtures.service.from("zoom_join_links").delete().eq("ward_id", fixtures.wardAId);
+      const id = await seedRegistration({ email: REGISTRANT_EMAIL });
+      await approveByAll(id);
+      expect(mail.sends.map((message) => message.subject)).toEqual([
+        expect.stringMatching(/^You're approved to watch /),
+      ]);
+    });
+
+    it("a decline emails the neutral sentence and never the private note", async () => {
+      const id = await seedRegistration({ email: REGISTRANT_EMAIL });
+      const { status, body } = await respondAs("counselor1", id, { action: "decline", note: PRIVATE_NOTE });
+      expect(status).toBe(200);
+      expect(body.email).toBeNull();
+      expect(mail.sends).toHaveLength(1);
+      expect(mail.sends[0]?.text).toContain("We weren't able to give you a stream link right now.");
+      expect(JSON.stringify(mail.sends)).not.toContain(PRIVATE_NOTE);
+    });
+
+    it("emails nobody, and says nothing, when they gave no address", async () => {
+      const id = await seedRegistration();
+      const { body } = await respondAs("counselor1", id, { action: "decline" });
+      expect(body.email).toBeNull();
+      expect(mail.sends).toEqual([]);
+    });
+
+    it("a refused email keeps the approval and answers with a sentence", async () => {
+      mail.refuse = true;
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const id = await seedRegistration({ email: REGISTRANT_EMAIL, display_name: "Refused Mail" });
+        const { status, body } = await approveByAll(id);
+        expect(status).toBe(200);
+        expect(body.email).toBe(
+          "The email to Refused Mail couldn't be sent. Their status page shows it either way.",
+        );
+        expect((await registrationRow(id)).status).toBe("approved");
+        expect(JSON.stringify(errors.mock.calls)).not.toContain(REGISTRANT_EMAIL);
+      } finally {
+        errors.mockRestore();
+      }
+    });
+
+    it("says so when email isn't set up, and still declines", async () => {
+      mail.configured = false;
+      const id = await seedRegistration({ email: REGISTRANT_EMAIL, display_name: "No Mail Yet" });
+      const { status, body } = await respondAs("bishop", id, { action: "decline" });
+      expect(status).toBe(200);
+      expect(body.email).toBe(
+        "Email isn't set up yet, so No Mail Yet wasn't emailed. Their status page shows it either way.",
+      );
+      expect((await registrationRow(id)).status).toBe("declined");
+    });
   });
 });

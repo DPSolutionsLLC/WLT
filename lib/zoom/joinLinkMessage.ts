@@ -18,7 +18,7 @@ export type JoinLinkEmail = { subject: string; html: string; text: string };
 
 const EMAIL_BUTTON_LABEL = "Watch sacrament meeting";
 
-const NO_REPLY_SENTENCE =
+export const NO_REPLY_SENTENCE =
   "Replies to this email aren't read. Text a member of the bishopric with any questions.";
 
 // The first word of the name they were saved under — "Ann" from "Ann Lee". A blank name never
@@ -28,7 +28,7 @@ export function firstNameOf(displayName: string): string | null {
   return firstWord && firstWord.length > 0 ? firstWord : null;
 }
 
-function meetingName(wardName: string | null): string {
+export function meetingName(wardName: string | null): string {
   return wardName ? `${wardName} sacrament meeting` : "our sacrament meeting";
 }
 

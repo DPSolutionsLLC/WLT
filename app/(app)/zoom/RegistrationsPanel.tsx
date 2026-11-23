@@ -32,6 +32,7 @@ export type RegistrationsPanelProps = {
   settings: RegistrationSettings | null;
   registrationUrl: string | null;
   siteIsTemporary: boolean;
+  emailConfigured: boolean;
   questions: RegistrationQuestion[];
   canManage: boolean;
   canManageQuestions: boolean;
@@ -48,7 +49,8 @@ type CardContext = {
   declineNotes: Record<string, string>;
   canManage: boolean;
   user: SessionUser;
-  onChanged: () => void;
+  // `emailProblem` is the route's sentence when the registrant could not be emailed (z3c).
+  onChanged: (emailProblem: string | null) => void;
 };
 
 type DayGroup = { dayKey: string; registrations: ZoomRegistration[] };
@@ -111,6 +113,7 @@ export function RegistrationsPanel({
   settings,
   registrationUrl,
   siteIsTemporary,
+  emailConfigured,
   questions,
   canManage,
   canManageQuestions,
@@ -124,6 +127,8 @@ export function RegistrationsPanel({
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [isSettingUp, setIsSettingUp] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // Held here, not on the card: a decided card moves from Waiting to Recent and is remounted.
+  const [emailProblem, setEmailProblem] = useState<string | null>(null);
 
   const { waiting, recent } = splitRegistrations(registrations);
   const shownRecent = showAllRecent ? recent : recent.slice(0, RECENT_SHOWN);
@@ -133,7 +138,10 @@ export function RegistrationsPanel({
     declineNotes,
     canManage,
     user,
-    onChanged: () => router.refresh(),
+    onChanged: (problem) => {
+      setEmailProblem(problem);
+      router.refresh();
+    },
   };
 
   async function setUp() {
@@ -196,6 +204,12 @@ export function RegistrationsPanel({
         </div>
       </div>
 
+      {emailProblem ? (
+        <p role="status" className="text-sm text-warning">
+          {emailProblem}
+        </p>
+      ) : null}
+
       {registrations.length === 0 ? <p className="text-sm text-muted">Nobody has signed up yet.</p> : null}
 
       {waiting.length > 0 ? (
@@ -231,6 +245,7 @@ export function RegistrationsPanel({
           settings={settings}
           registrationUrl={registrationUrl}
           siteIsTemporary={siteIsTemporary}
+          emailConfigured={emailConfigured}
         />
       ) : null}
 

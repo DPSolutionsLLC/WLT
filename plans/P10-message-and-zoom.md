@@ -45,7 +45,11 @@ Personal nicknames layered over the canonical name, resolved in exactly one plac
 >
 > **Built: slice z3b (2026-10-31, migration 098).** Bishopric approval (unanimous among whoever
 > serves), Let's talk first, Not this time with a bishopric-only note, Finish approval after a
-> release, and "Match ___ to the roster" to-dos closed by the first match. Emails (z3c) follow.
+> release, and "Match ___ to the roster" to-dos closed by the first match.
+>
+> **Built: slice z3c (2026-11-22, no migration).** Emails: the bishopric on a request that needs
+> approval (and on an automatic one if the switch is on), the registrant on arrival, approval and
+> decline. Sent after the write, never changing its answer; the bishopric email carries a name only.
 
 **The risk named plainly:** almost all of this module's value needs infrastructure that does not
 exist — Zoom Server-to-Server OAuth, a webhook receiver, a scheduled distribution job, email

@@ -23,6 +23,17 @@ async function readError(response: Response, fallback: string): Promise<string> 
   }
 }
 
+// The route's sentence when the registrant could not be emailed, or null (z3c).
+async function readEmailProblem(response: Response): Promise<string | null> {
+  try {
+    const parsed = (await response.json()) as { email?: unknown };
+    return typeof parsed.email === "string" ? parsed.email : null;
+  } catch (caught) {
+    console.error("Could not read the sign-up response", caught);
+    return "Your answer was saved, but this page couldn't read whether the email was sent.";
+  }
+}
+
 type RespondAction = "approve" | "talk_first" | "finish";
 
 export type RegistrationCardProps = {
@@ -35,7 +46,7 @@ export type RegistrationCardProps = {
   canManage: boolean;
   declineNote: string | null;
   user: SessionUser;
-  onChanged: () => void;
+  onChanged: (emailProblem: string | null) => void;
 };
 
 export function RegistrationCard({
@@ -69,7 +80,7 @@ export function RegistrationCard({
       if (!response.ok) {
         throw new Error(await readError(response, "Could not save your answer. Please try again."));
       }
-      onChanged();
+      onChanged(await readEmailProblem(response));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save your answer.");
     } finally {
@@ -161,9 +172,9 @@ export function RegistrationCard({
           registrationId={row.id}
           displayName={row.displayName}
           onClose={() => setIsDeclining(false)}
-          onDeclined={() => {
+          onDeclined={(emailProblem) => {
             setIsDeclining(false);
-            onChanged();
+            onChanged(emailProblem);
           }}
         />
       ) : null}
@@ -177,7 +188,7 @@ export function RegistrationCard({
           onClose={() => setIsMatching(false)}
           onMatched={() => {
             setIsMatching(false);
-            onChanged();
+            onChanged(null);
           }}
         />
       ) : null}

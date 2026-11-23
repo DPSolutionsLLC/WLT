@@ -1988,6 +1988,9 @@ POST   /api/public/zoom-registrations        NO SESSION. { slug, displayName, ph
                                              404 "This sign-up page isn't available." for every way of not
                                              existing; 429 over 40 sign-ups in 24 hours. Audited
                                              zoom_registration_submitted with user_id NULL, ids/booleans only.
+                                             z3c: then emails the registrant and the bishopric
+                                             (lib/email/zoomRegistrationEmails.ts); a failed email is
+                                             logged by registration id and never changes the 201.
 POST   /api/zoom/registration-settings       Set up (idempotent; starts closed; adds the missionary question)
 PUT    /api/zoom/registration-settings       { isOpen?, autoApprove?, emailBishopricOnNew? } — audited with
                                              changedFields only
@@ -1999,7 +2002,9 @@ PATCH  /api/zoom/registrations/[id]          z3b, the bishopric. { action: "appr
                                              zoom_registration_responded { registrationId, response },
                                              zoom_registration_approved { registrationId, inviteeId, linkGiven,
                                              waitingTodoIds }, zoom_registration_declined { registrationId,
-                                             declinedWithMessage, closedTodoIds } — never the note
+                                             declinedWithMessage, closedTodoIds } — never the note.
+                                             z3c: 200 also carries { email: string | null } — a sentence
+                                             when the registrant could not be emailed
 POST   /api/zoom/registrations/[id]/match    z3b, the bishopric. { memberId } — an active member. Sets the
                                              member on the sign-up and its invitee; closes every "Match ___ to
                                              the roster" to-do. Audited zoom_registration_matched

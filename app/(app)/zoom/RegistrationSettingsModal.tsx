@@ -22,6 +22,9 @@ export type RegistrationSettingsModalProps = {
   registrationUrl: string | null;
   // True while the site still answers on its temporary vercel.app address (ITER-039 moves it).
   siteIsTemporary: boolean;
+  // False until RESEND_FROM_ADDRESS names a verified sender (z3c). emailConfiguration()'s own reasons
+  // talk about the programme PDF, so only the boolean crosses.
+  emailConfigured: boolean;
 };
 
 async function readError(response: Response, fallback: string): Promise<string> {
@@ -74,6 +77,7 @@ export function RegistrationSettingsModal({
   settings,
   registrationUrl,
   siteIsTemporary,
+  emailConfigured,
 }: RegistrationSettingsModalProps) {
   const [values, setValues] = useState({
     isOpen: settings.isOpen,
@@ -168,6 +172,11 @@ export function RegistrationSettingsModal({
           disabled={isSaving || !values.autoApprove}
           onChange={(checked) => void save("emailBishopricOnNew", checked)}
         />
+        {emailConfigured ? null : (
+          <p className="text-xs text-warning">
+            Email isn&apos;t set up yet, so nobody is emailed. Sign-ups still appear here.
+          </p>
+        )}
 
         <FormError message={error} />
 

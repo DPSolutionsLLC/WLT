@@ -23,7 +23,8 @@ export type DeclineRegistrationModalProps = {
   registrationId: string;
   displayName: string;
   onClose: () => void;
-  onDeclined: () => void;
+  // The route's sentence when they could not be emailed, or null (z3c).
+  onDeclined: (emailProblem: string | null) => void;
 };
 
 // Rendered only while open, so the note starts empty each time.
@@ -50,7 +51,15 @@ export function DeclineRegistrationModal({
       if (!response.ok) {
         throw new Error(await readError(response, "Could not decline the sign-up. Please try again."));
       }
-      onDeclined();
+      let emailProblem: string | null = null;
+      try {
+        const parsed = (await response.json()) as { email?: unknown };
+        if (typeof parsed.email === "string") emailProblem = parsed.email;
+      } catch (caught) {
+        console.error("Could not read the decline response", caught);
+        emailProblem = "They were declined, but this page couldn't read whether the email was sent.";
+      }
+      onDeclined(emailProblem);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not decline the sign-up.");
       setIsSaving(false);
@@ -71,6 +80,9 @@ export function DeclineRegistrationModal({
           <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground">
             {DECLINED_STATUS_SENTENCE}
           </p>
+          <span className="text-xs text-muted">
+            If they gave an email address, this sentence is emailed to them too.
+          </span>
         </div>
 
         <div className="flex flex-col gap-1">
