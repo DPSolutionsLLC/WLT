@@ -92,6 +92,19 @@ describe("the Sacrament Planner's edited assets", () => {
     );
   });
 
+  // GROUP-06 (plans/sacrament-planner-refinements-2.md), edits H1–H4.
+  it("keeps each reference's title and link together in a follow-up (H1)", () => {
+    expect(functionBody("followMessage")).toContain("refGroups(");
+    expect(functionBody("claudeFollow")).not.toContain("as bullets");
+    expect(functionBody("claudeFollow")).toContain("its link alone on the line directly below");
+  });
+
+  it("gives the Messages buttons equal, wrapping widths on a phone, after the shared rule (H1)", () => {
+    const shared = EXTRA_CSS.indexOf(".seg button{padding:10px 14px}");
+    expect(shared).toBeGreaterThan(-1);
+    expect(EXTRA_CSS.indexOf("#msgKind button{")).toBeGreaterThan(shared);
+  });
+
   it("keeps the slot-rules markers exactly once each", () => {
     expect(BODY.split(SLOT_RULES_START).length - 1).toBe(1);
     expect(BODY.split(SLOT_RULES_END).length - 1).toBe(1);

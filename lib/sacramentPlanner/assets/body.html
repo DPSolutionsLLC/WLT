@@ -419,6 +419,12 @@ function callMatches(slot, query){
   const names = [slot.name, ...(slot.history || []).map(h => h.name), ...(slot.past || []).map(p => p.name)].filter(Boolean);
   return names.some(n => n.toLowerCase().includes(q) || turned(n).toLowerCase().includes(q));
 }
+function refGroups(refs){
+  return (refs || []).filter(Boolean).map(r => {
+    const label = String(r.label || "").trim(), url = String(r.url || "").trim();
+    return label && url && label !== url ? `${label}\n${url}` : label || url;
+  }).filter(Boolean);
+}
 // ---------- end slot rules ----------
 function planEntries(){
   const out = [];
@@ -1008,7 +1014,6 @@ function followMessage(s, slots){
     : pick([`Thank you so much for being willing to ${verbFor(slots[0].role)} in sacrament meeting on ${day}.`, `Thanks again for agreeing to ${verbFor(slots[0].role)} on ${day}. We really appreciate it.`, `I'm so glad you're willing to ${verbFor(slots[0].role)} in sacrament meeting on ${day}.`]);
   const parts = [];
   const talks = slots.filter(sl => isTalk(sl.role)), prayers = slots.filter(sl => isPrayer(sl.role));
-  const refLines = sl => (sl.refs||[]).filter(r => r && (r.url || r.label)).map(r => `• ${r.label || r.url}${r.url && r.url !== r.label ? `\n  ${r.url}` : ""}`);
   if (many) {
     // one clearly separated block per person: name and assignment, then topic, then their references
     parts.push(pick(["Here are the details for each of you:", "Here's what each of you has:", "Here's a quick rundown for each of you:"]));
@@ -1017,7 +1022,7 @@ function followMessage(s, slots){
       const out = [`${fnameOf(sl.name).toUpperCase()} · ${what}`];
       if (isTalk(sl.role)) {
         out.push(sl.topic ? `Topic: “${sl.topic}”` : "Topic: whatever you feel prompted to share");
-        const rl = refLines(sl); if (rl.length) out.push(rl.length === 1 ? "Reference:" : "References:", ...rl);
+        const groups = refGroups(sl.refs); if (groups.length) out.push(groups.length === 1 ? "Reference:" : "References:", groups.join("\n\n"));
       } else out.push("Nothing to prepare, just come ready to pray for the congregation.");
       return out.join("\n");
     });
@@ -1025,8 +1030,8 @@ function followMessage(s, slots){
   } else if (talks.length) {
     const t = talks[0];
     parts.push(t.topic ? pick([`As we talked about, your topic is “${t.topic}.”`, `Just as a reminder, your topic is “${t.topic}.”`, `Here's the topic we discussed: “${t.topic}.”`]) : pick(["We'd love for you to share whatever you feel prompted to share.", "Feel free to speak on whatever the Spirit directs."]));
-    const rl = refLines(t);
-    if (rl.length) parts.push(pick(["Here are a few resources that might help you get started:", "A few references you might find helpful:", "Some places you could start:"]) + "\n" + rl.join("\n"));
+    const groups = refGroups(t.refs);
+    if (groups.length) parts.push(pick(["Here are a few resources that might help you get started:", "A few references you might find helpful:", "Some places you could start:"]) + "\n\n" + groups.join("\n\n"));
   } else if (prayers.length) {
     parts.push(pick(["There's nothing to prepare. We're just grateful to have you.", "No preparation needed, just come ready to pray for the congregation.", "We're grateful to have you help set the tone for the meeting."]));
   }
@@ -1091,7 +1096,7 @@ async function claudeFollow(){
   const facts = {date: longDate(s.date), from: state.me, people: chosen.map(sl => ({firstName: fnameOf(sl.name), assignment: sl.role, topic: sl.topic || "", references: (sl.refs||[]).map(r => ({label:r.label, url:r.url}))}))};
   $("fuStatus").textContent = "Writing…"; $("fuText").value = "";
   try {
-    const r = await state.sample(`Write a short, warm follow-up text or email from a member of a ward bishopric to ${chosen.length > 1 ? "these ward members (one message for all of them)" : "a ward member"} who accepted an assignment in sacrament meeting. Thank them, restate the date and each person's assignment and topic, and list any references with their links exactly as given. If anyone is giving a talk, also say kindly that the topic is only a suggestion, not a requirement: they should follow their own inspiration even if it leads to something completely different, and the references are optional, just something to start from.${chosen.length > 1 ? " Because this goes to several people, after a short shared greeting and thank-you give each person their own clearly separated section: a heading line with their first name in capitals and their assignment, then their topic on its own line, then their references as bullets (label, with the link on the next line). Put a line with — — — between people. Then one shared closing." : ""} Fresh, natural wording, ${chosen.length > 1 ? "plain sections, no extra filler" : "70-140 words"}, plain text, no subject line, sign with the sender's name.\n\nFacts (JSON):\n${JSON.stringify(facts)}`, {modelTier:"quick", cache:false, onText: ({text}) => { $("fuText").value = text; }});
+    const r = await state.sample(`Write a short, warm follow-up text or email from a member of a ward bishopric to ${chosen.length > 1 ? "these ward members (one message for all of them)" : "a ward member"} who accepted an assignment in sacrament meeting. Thank them, restate the date and each person's assignment and topic, and list any references, each as its title on one line and its link alone on the line directly below, with a blank line between references and no bullets or indents. If anyone is giving a talk, also say kindly that the topic is only a suggestion, not a requirement: they should follow their own inspiration even if it leads to something completely different, and the references are optional, just something to start from.${chosen.length > 1 ? " Because this goes to several people, after a short shared greeting and thank-you give each person their own clearly separated section: a heading line with their first name in capitals and their assignment, then their topic on its own line, then their references, each as its title on one line and its link alone on the line directly below, with a blank line between references and no bullets or indents. Put a line with — — — between people. Then one shared closing." : ""} Fresh, natural wording, ${chosen.length > 1 ? "plain sections, no extra filler" : "70-140 words"}, plain text, no subject line, sign with the sender's name.\n\nFacts (JSON):\n${JSON.stringify(facts)}`, {modelTier:"quick", cache:false, onText: ({text}) => { $("fuText").value = text; }});
     $("fuText").value = r.text; $("fuStatus").textContent = "Written by Claude. Edit anything before you copy it.";
   } catch (e) { $("fuStatus").textContent = "Couldn't reach Claude. Use Reword instead."; if (!$("fuText").value) $("fuText").value = followMessage(s, chosen); }
 }

@@ -243,6 +243,30 @@ describe("callEditable (D12)", () => {
   });
 });
 
+describe("refGroups (ITER-066)", () => {
+  it("puts a title directly above its own link", () => {
+    expect(rules.refGroups([{ label: "Alma 32", url: "https://example.org/alma" }])).toEqual([
+      "Alma 32\nhttps://example.org/alma",
+    ]);
+  });
+
+  it("gives one line to a link or a title on its own, or when they are the same", () => {
+    expect(
+      rules.refGroups([
+        { url: "https://example.org/a" },
+        { label: "A book" },
+        { url: "https://example.org/b", label: "https://example.org/b" },
+      ]),
+    ).toEqual(["https://example.org/a", "A book", "https://example.org/b"]);
+  });
+
+  it("trims, skips blanks and copes with no references", () => {
+    expect(rules.refGroups([{ label: " Faith ", url: "  " }, { label: "  ", url: "" }])).toEqual(["Faith"]);
+    expect(rules.refGroups([])).toEqual([]);
+    expect(rules.refGroups(undefined)).toEqual([]);
+  });
+});
+
 describe("callMatches (D11)", () => {
   const slot: PlannerSlot = {
     ...person("s", "Speaker", "Okafor, Grace", "accepted"),

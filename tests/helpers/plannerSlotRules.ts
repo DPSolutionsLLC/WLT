@@ -45,6 +45,7 @@ export type PlannerSlotRules = {
   slotFill(slots: PlannerSlot[], kind: "talk" | "prayer"): SlotFill;
   callEditable(date: string, today: string, inHistory: boolean): boolean;
   callMatches(slot: PlannerSlot, query: string): boolean;
+  refGroups(refs?: { url?: string; label?: string }[]): string[];
 };
 
 export const SLOT_RULES_START = "// ---------- slot rules (read by tests/helpers/plannerSlotRules.ts) ----------";
@@ -62,6 +63,7 @@ const RULE_NAMES: (keyof PlannerSlotRules)[] = [
   "slotFill",
   "callEditable",
   "callMatches",
+  "refGroups",
 ];
 
 export function readPlannerBody(): string {
