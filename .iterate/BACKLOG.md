@@ -1,6 +1,6 @@
 # Backlog
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ---
 
@@ -110,12 +110,8 @@ Suggested order: 051 → 053 → 052 → 054. Future (design for, don't build): 
 - ITER-052 — _completed 2026-11-23 (6b8006b + b1bcbbf + 3c0ccc2)_
 - [ ] ITER-054 — Weekly Zoom attendance import → [scope](.iterate/scopes/ITER-054.md)
   _Get a real exported Zoom report from the church account before planning._
-- [ ] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message → [scope](.iterate/scopes/ITER-067.md) | [plan](plans/zoom-general-link-and-event-invites.md)
-  _Added 2026-11-16. Wanted for the upcoming Primary program. Assumes one registrant link works for
-  many viewers; the user will test it. Plan ahead of ITER-054 (it does not depend on it)._
-- [ ] ITER-071 — Share the ward's general Zoom link from the Invitees tab → [scope](.iterate/scopes/ITER-071.md) | [plan](plans/zoom-general-link-and-event-invites.md)
-  _Added 2026-12-02. A bishopric-editable general registration link shared from Give a Zoom link,
-  each share recorded in a bishopric-only section. Overlaps ITER-067's general invite: plan together._
+- ITER-067 — _completed 2026-12-03 (e393291)_
+- ITER-071 — _completed 2026-12-03 (e393291)_
 
 ---
 
@@ -398,6 +394,8 @@ _Items that need testing or further exploration before scoping. Each entry shoul
 
 ## Completed
 
+- [x] ITER-071 — Share the ward's general Zoom link from the Invitees tab _(completed 2026-12-03, e393291 — walked by Claude as scenario 108; the printed-PNG scan and real-phone fit are the user's to test)_
+- [x] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message _(completed 2026-12-03, e393291 — an event invite hands out the general link)_
 - [x] ITER-066 — Messages window: tabs that fit on a phone, references grouped with their links _(completed 2026-12-02, ccc83ca — GROUP-06 H1)_
 - [x] ITER-065 — Drop middle names, and use goes-by everywhere in the Planner _(completed 2026-12-02, 7acb162 — GROUP-06 H2; Who's Next also searches plain first + last, defect 107-D1, in 50f62c8)_
 - [x] ITER-061 — Place on Sunday from the person window on Who's Next _(completed 2026-12-02, e043785 — GROUP-06 H3; the refusal stands out in amber since 50f62c8)_

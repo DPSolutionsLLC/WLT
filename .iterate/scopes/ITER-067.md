@@ -1,7 +1,9 @@
 # ITER-067: Save a Zoom QR code as a PNG, and general invites with a ready-made message
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-03
+**Commit:** e393291
 **Plan:** plans/zoom-general-link-and-event-invites.md
 **Created:** 2026-11-16
 

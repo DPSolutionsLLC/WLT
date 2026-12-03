@@ -1,7 +1,9 @@
 # ITER-071: Share the ward's general Zoom link from the Invitees tab
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-03
+**Commit:** e393291
 **Plan:** plans/zoom-general-link-and-event-invites.md
 **Created:** 2026-12-02
 

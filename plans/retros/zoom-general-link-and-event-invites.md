@@ -2,7 +2,7 @@
 id: zoom-general-link-and-event-invites
 type: feature
 iter: ITER-067 ITER-071
-commits: []
+commits: ["e393291"]
 date: 2026-12-03
 files:
   - supabase/migrations/109_zoom_general_link.sql
