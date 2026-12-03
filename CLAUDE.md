@@ -1722,7 +1722,11 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   button of its own (it follows the app's light/dark through `PlannerFrame.tsx`). Do not
   "improve" it. GROUP-04 (2026-10-30) added user-requested edits G1–G5, listed in
   `plans/sacrament-planner-refinements.md`; its pure slot rules sit between marked lines and are
-  unit-tested by reading the file. **Rule 12:** the Planner renders only in the browser, on the device's date; no
+  unit-tested by reading the file. GROUP-06 (2026-11-29) added H1–H4, listed in
+  `plans/sacrament-planner-refinements-2.md`: **a person's stored key is the ward-list name, and only
+  `shownName()` / `printedName()` decide what is displayed** (typing fields and the CSV keep the key);
+  and **a Sunday picker is a hidden select plus the one list in `openWhenPick()`, whose counts come
+  from `slotsNow()` like the fill line's**. **Rule 12:** the Planner renders only in the browser, on the device's date; no
   server path runs Planner code. If a rebuild moves any of it into a Server Component, its date
   math must be redone in the ward's zone. **Later, names → member ids:** a
   `planner_name_links (ward_id, planner_name, member_id)` table filled from the member-list

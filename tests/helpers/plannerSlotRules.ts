@@ -27,6 +27,8 @@ export type SlotFill = {
   people: { role: string; name: string; status: string }[];
 };
 
+export type SundaySummary = { label: string; counts: { what: string; filled: number; total: number }[] };
+
 export type PlannerSlotRules = {
   isEmptyWork(slot: PlannerSlot): boolean;
   placeIntoSlots(
@@ -45,6 +47,8 @@ export type PlannerSlotRules = {
   slotFill(slots: PlannerSlot[], kind: "talk" | "prayer"): SlotFill;
   callEditable(date: string, today: string, inHistory: boolean): boolean;
   callMatches(slot: PlannerSlot, query: string, also?: (name: string) => string[]): boolean;
+  sundaySummary(type: string, slots: PlannerSlot[]): SundaySummary;
+  summaryText(summary: SundaySummary): string;
   turnedName(key: string): string;
   plainName(key: string, goesBy: string): string;
   middleInitial(key: string): string;
@@ -67,6 +71,8 @@ const RULE_NAMES: (keyof PlannerSlotRules)[] = [
   "slotFill",
   "callEditable",
   "callMatches",
+  "sundaySummary",
+  "summaryText",
   "turnedName",
   "plainName",
   "middleInitial",

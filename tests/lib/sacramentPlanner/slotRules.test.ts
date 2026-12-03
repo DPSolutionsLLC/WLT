@@ -243,6 +243,58 @@ describe("callEditable (D12)", () => {
   });
 });
 
+describe("sundaySummary and summaryText (ITER-062)", () => {
+  const read = (type: string, slots: PlannerSlot[]) => rules.summaryText(rules.sundaySummary(type, slots));
+  const partlyFilled = (): PlannerSlot[] =>
+    regularSunday().map((slot) =>
+      slot.id === "s1" ? person("s1", "Speaker", "Lee, Ann") : slot.id === "op" ? person("op", "Opening Prayer", "Park, Amy") : slot,
+    );
+
+  it("reads a Regular Sunday as its counts alone, with no type", () => {
+    expect(read("Regular", regularSunday())).toBe("Speakers 0/2 · Prayers 0/2 · Music 0/4");
+    expect(read("Regular", partlyFilled())).toBe("Speakers 1/2 · Prayers 1/2 · Music 0/4");
+  });
+
+  it("says No speakers for a Regular Sunday with no speaking slots", () => {
+    const slots = regularSunday().filter((slot) => slot.role !== "Speaker");
+    expect(read("Regular", slots)).toBe("No speakers · Prayers 0/2 · Music 0/4");
+  });
+
+  it("puts the type in place of the speaker count on a Fast Sunday, and shows both once a slot is added (D2)", () => {
+    const fast = rules.withoutEmptySpeakers(regularSunday());
+    expect(read("Fast & Testimony", fast)).toBe("Fast Sunday · Prayers 0/2 · Music 0/3");
+    expect(read("Fast & Testimony", rules.withSpeakerAdded(fast))).toBe("Fast Sunday · Speakers 0/1 · Prayers 0/2 · Music 0/3");
+  });
+
+  it.each(["Musical / Christmas", "Ward Conference", "Special"])("gives %s its type and every count with slots", (type) => {
+    expect(read(type, regularSunday())).toBe(`${type} · Speakers 0/2 · Prayers 0/2 · Music 0/4`);
+  });
+
+  it("leaves the speakers off a Primary Program until a speaking slot has something in it (A8)", () => {
+    expect(read("Primary Program", regularSunday())).toBe("Primary Program · Prayers 0/2 · Music 0/4");
+    expect(read("Primary Program", partlyFilled())).toBe("Primary Program · Speakers 1/2 · Prayers 1/2 · Music 0/4");
+  });
+
+  it.each(["Stake Conference", "General Conference"])("shows %s alone until something is filled (A8)", (type) => {
+    expect(read(type, regularSunday())).toBe(type);
+    expect(read(type, partlyFilled())).toBe(`${type} · Speakers 1/2 · Prayers 1/2`);
+    const withHymn = regularSunday().map((slot) => (slot.id === "oh" ? hymn("oh", "Opening Hymn", "2") : slot));
+    expect(read(type, withHymn)).toBe(`${type} · Music 1/4`);
+  });
+
+  it("counts a hymn with only a title, and never counts a musical number (A7)", () => {
+    const slots: PlannerSlot[] = [
+      ...regularSunday().map((slot) => (slot.id === "ch" ? { ...slot, title: "Abide with Me!" } : slot)),
+      { id: "m", role: "Musical Number", performer: "The choir", title: "Gethsemane" },
+    ];
+    expect(read("Regular", slots)).toBe("Speakers 0/2 · Prayers 0/2 · Music 1/4");
+  });
+
+  it("leaves out any count with no slots", () => {
+    expect(read("Regular", [person("s", "Speaker")])).toBe("Speakers 0/1");
+  });
+});
+
 describe("refGroups (ITER-066)", () => {
   it("puts a title directly above its own link", () => {
     expect(rules.refGroups([{ label: "Alma 32", url: "https://example.org/alma" }])).toEqual([

@@ -1,6 +1,6 @@
 {
   "generatedFrom": "testing/scenarios",
-  "scenarioCount": 105,
+  "scenarioCount": 106,
   "scenarios": [
     {
       "id": "admin:scenario-067-asking-for-a-permission",
@@ -2585,6 +2585,39 @@
         "A read-only past Sunday reads as finished history rather than as something broken"
       ],
       "seedCommand": "npm run seed -- talks/scenario-096-planner-refinements"
+    },
+    {
+      "id": "talks:scenario-107-planner-refinements-2",
+      "path": "talks/scenario-107-planner-refinements-2",
+      "name": "Sacrament Planner refinements, round 2",
+      "scope": "ITER-066",
+      "part": 1,
+      "tags": [
+        "full",
+        "sacrament",
+        "planner",
+        "phone"
+      ],
+      "prerequisites": "migration 093 applied",
+      "purpose": "Proves the four changes of GROUP-06 (ITER-066, ITER-065, ITER-061, ITER-062, plan\n`plans/sacrament-planner-refinements-2.md`): Messages readable on a phone and references kept with\ntheir links; a first and last name everywhere with same-name people told apart; Place on Sunday in a\nperson's window; and one Sunday list with fill summaries. The name and summary rules are unit-tested;\nthe wiring is not, because the Planner is one HTML document in an iframe no component test renders.",
+      "checklist": [
+        "All three Messages buttons read in full at 375px",
+        "Each reference's title sits directly above its link, with a blank line between references, for one person and for several",
+        "James reads \"James Smith\" on every tab and \"Brother James Smith\" on the program; after \"Jim\" is saved all read \"Jim Smith\" without a reload",
+        "The two Johns show initials on every screen and on the program",
+        "\"james smith\", \"robert\", \"jim\" and \"smith, james\" each find James on Who's Next",
+        "S1's executive-secretary chip still reads \"sent\" on first load, and `planner_documents` is unchanged by opening the page",
+        "Place on Sunday is greyed with a visible reason on \"Any Sunday\", and works with a specific Sunday: the window closes, the slot is tentative with the topic, and no `considers` document was created (read back)",
+        "Each refusal shows its reason in the window and writes nothing; one Undo removes a placement",
+        "All four pickers show Regular, Fast Sunday and Stake Conference rows as agreed; month rows have no summary",
+        "Tapping a summary shows slots, topics and conductor; closing returns to the same scroll position; Escape closes one layer at a time",
+        "With unsaved edits on S2 the list and the fill line show the same counts",
+        "A counselor's save while the bishop has the picker open updates the counts without losing scroll, and does not reset the bishop's half-filled person window",
+        "No horizontal overflow at 375px, in light and in dark",
+        "A copied speaker message pasted into a real text on iPhone and Android reads well (link previews differ)",
+        "The Sunday list feels right on a real phone"
+      ],
+      "seedCommand": "npm run seed -- talks/scenario-107-planner-refinements-2"
     },
     {
       "id": "todos:scenario-075-a-todo-that-became-a-project",

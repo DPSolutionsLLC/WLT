@@ -122,6 +122,11 @@ describe("the Sacrament Planner's edited assets", () => {
     expect(functionBody("renderDue")).toContain("nameHit(p.name, q)");
   });
 
+  it("searches plain first + last, so a goes-by or a middle initial never hides a person (107-D1)", () => {
+    const nameHit = BODY.split("\n").find((line) => line.startsWith("const nameHit = "));
+    expect(nameHit).toContain('plainName(n || "", "")');
+  });
+
   it("does not mark a program sent before this release as changed (H2)", () => {
     expect(functionBody("msgState")).toContain("msgSig(kind, s, legacyHonor)");
     expect(functionBody("markMsgSent")).not.toContain("legacyHonor");
@@ -139,6 +144,35 @@ describe("the Sacrament Planner's edited assets", () => {
     expect(functionBody("renderDue")).toContain("state.personDraft.name !== state.open");
   });
 
+  it("marks a refused placement so it stands out from the grey tip, on first draw and on redraw (107 review)", () => {
+    expect(functionBody("personForm")).toContain('placehint${draft.note ? " refused" : ""}');
+    expect(functionBody("renderPersonPlace")).toContain('hint.classList.toggle("refused", !!draft.note);');
+    expect(EXTRA_CSS).toContain(".placehint.refused{");
+  });
+
+  it("reads the Sunday list, the fill line and the people window from the same slots (H4)", () => {
+    for (const reader of ["sundayPeekHtml", "fillSunPeek", "fillWords", "openSlotPeople"]) {
+      expect(functionBody(reader), reader).toContain("slotsNow(date)");
+    }
+    expect(BODY).toContain("const slotsNow = date => fuSource(date) || blankSunday(date);");
+    expect(functionBody("openTab")).toContain("refreshFillLines()");
+  });
+
+  it("hides all four Sunday selects behind a button that opens the one list (H4)", () => {
+    expect(BODY).toContain('<select id="bulkWhen" hidden></select><button type="button" class="btn whenbtn" data-whenpick="#bulkWhen"');
+    for (const key of ["data-pwhen", "data-cwhen", "data-placedate"]) {
+      expect(BODY, key).toMatch(new RegExp(`<select ${key}[^>]* hidden>.*whenButton\\(.*${key}\\]`));
+    }
+    expect(BODY).toContain('id="whenDlg"');
+    expect(BODY).toContain('id="sunDlg"');
+  });
+
+  it("lets Escape close an open window before anything beneath it (H4)", () => {
+    const guard = BODY.indexOf('if (e.key === "Escape" && document.querySelector("dialog[open]")) return;');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(BODY.indexOf('if (e.key === "Escape" && $("personModal")'));
+  });
+
   it("keeps the slot-rules markers exactly once each", () => {
     expect(BODY.split(SLOT_RULES_START).length - 1).toBe(1);
     expect(BODY.split(SLOT_RULES_END).length - 1).toBe(1);
@@ -149,6 +183,15 @@ describe("the Sacrament Planner's edited assets", () => {
     expect(BODY).toContain('id="themeBtn" type="button" hidden>');
     expect(BODY).toContain('applyTheme("auto");');
     expect(BODY).not.toContain('localStorage.getItem("planner:theme")');
+  });
+
+  // One bad character in body.html blanks the whole Planner, and nothing else here would notice.
+  it("has a script that parses", () => {
+    const start = BODY.indexOf("<script>") + "<script>".length;
+    const script = BODY.slice(start, BODY.lastIndexOf("</script>")).replace("__DATA__", () => "{}");
+    expect(script.length).toBeGreaterThan(100_000);
+    expect(() => new Function(script)).not.toThrow();
+    expect(() => new Function(`${script}\n/ (d+/)/g`)).toThrow(SyntaxError);
   });
 
   it("still carries the placeholder the frame route fills", () => {

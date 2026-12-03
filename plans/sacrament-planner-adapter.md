@@ -216,7 +216,8 @@ This plan runs as **three slices with two hard stops**. Do not run past a stop.
   `name` in `sacrament-planner-handoff/data/ward-list-used-by-planner.json` (both "Last, First"
   and "First Last" forms). Search all three asset files for each one. **Zero hits** is required.
   Report the result in the commit summary.
-- **Later edits:** see `plans/sacrament-planner-refinements.md` (G1–G5).
+- **Later edits:** see `plans/sacrament-planner-refinements.md` (G1–G5) and
+  `plans/sacrament-planner-refinements-2.md` (H1–H4).
 
 #### Task 3: Collections and layers
 **File:** `lib/sacramentPlanner/collections.ts` (create)

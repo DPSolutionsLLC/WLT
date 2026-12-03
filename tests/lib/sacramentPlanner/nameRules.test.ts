@@ -44,6 +44,14 @@ describe("plainName", () => {
   it("keeps a last name of several words", () => {
     expect(rules.plainName("de la Cruz, Maria Elena", "")).toBe("Maria de la Cruz");
   });
+
+  // Defect 107-D1: Who's Next searches this too, so first + last finds a person whatever they are shown as.
+  it("gives the first and last name somebody would type, ignoring a goes-by", () => {
+    expect(rules.plainName(JAMES, "").toLowerCase()).toContain("james smith");
+    expect(rules.plainName(JOHN_ROBERT, "").toLowerCase()).toContain("john smith");
+    expect(rules.plainName(JOHN_ALAN, "").toLowerCase()).toContain("john smith");
+    expect(rules.plainName("Lee, Mary Ann", "").toLowerCase()).toContain("mary lee");
+  });
 });
 
 describe("turnedName and middleInitial", () => {
