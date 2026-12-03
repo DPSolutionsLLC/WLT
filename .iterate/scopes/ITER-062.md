@@ -1,7 +1,10 @@
 # ITER-062: Sunday fill summaries in the Planner's Sunday/month picker
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-02
+**Commit:** 50f62c8
+**Plan:** plans/sacrament-planner-refinements-2.md
 **Created:** 2026-11-15
 
 ## Summary

@@ -1,6 +1,6 @@
 # Backlog
 
-_Last updated: 2026-11-23_
+_Last updated: 2026-12-02_
 
 ---
 
@@ -90,15 +90,15 @@ _**COMPLETED 2026-10-30** in one commit (9853e5a), plan `plans/sacrament-planner
 _Raised 2026-11-15/16 by the user while using the Planner. Deliberate, user-requested edits
 to `lib/sacramentPlanner/assets/`, as in GROUP-04. All touch Who's Next, how the Planner shows people,
 or the messages it writes to them._
-- [ ] ITER-061 — Place on Sunday from the person window on Who's Next → [scope](.iterate/scopes/ITER-061.md)
-- [ ] ITER-062 — Sunday fill summaries in the Planner's Sunday/month picker → [scope](.iterate/scopes/ITER-062.md)
-  _Open: what a no-speaker Sunday (Fast, conference) shows — answer before planning._
+- ITER-061 — _completed 2026-12-02 (e043785)_
+- ITER-062 — _completed 2026-12-02 (50f62c8)_
+  _Answered in the plan: Fast Sunday and Stake Conference rows name their type and count only what they hold._
 - [ ] ITER-064 — Missionaries in the Sacrament Planner → [scope](.iterate/scopes/ITER-064.md)
   _Added 2026-11-16. Larger than the other two: new stored data (missionary units), a unit row on
   Who's Next, and Elder/Sister on the program. If it makes the group too big, plan it on its own._
-- [ ] ITER-065 — Drop middle names, and use goes-by everywhere in the Planner → [scope](.iterate/scopes/ITER-065.md)
+- ITER-065 — _completed 2026-12-02 (7acb162)_
   _Added 2026-11-16. Shares the program's name/honorific logic with ITER-064; plan them to agree._
-- [ ] ITER-066 — Messages window: tabs that fit on a phone, references grouped with their links → [scope](.iterate/scopes/ITER-066.md)
+- ITER-066 — _completed 2026-12-02 (ccc83ca)_
   _Added 2026-11-16. Small: tab text size plus the speaker-message reference layout. Check on a real phone._
 
 ### [GROUP-05] Zoom stream: remote controls and invitees
@@ -113,6 +113,9 @@ Suggested order: 051 → 053 → 052 → 054. Future (design for, don't build): 
 - [ ] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message → [scope](.iterate/scopes/ITER-067.md)
   _Added 2026-11-16. Wanted for the upcoming Primary program. Assumes one registrant link works for
   many viewers; the user will test it. Plan ahead of ITER-054 (it does not depend on it)._
+- [ ] ITER-071 — Share the ward's general Zoom link from the Invitees tab → [scope](.iterate/scopes/ITER-071.md)
+  _Added 2026-12-02. A bishopric-editable general registration link shared from Give a Zoom link,
+  each share recorded in a bishopric-only section. Overlaps ITER-067's general invite: plan together._
 
 ---
 
@@ -395,6 +398,10 @@ _Items that need testing or further exploration before scoping. Each entry shoul
 
 ## Completed
 
+- [x] ITER-066 — Messages window: tabs that fit on a phone, references grouped with their links _(completed 2026-12-02, ccc83ca — GROUP-06 H1)_
+- [x] ITER-065 — Drop middle names, and use goes-by everywhere in the Planner _(completed 2026-12-02, 7acb162 — GROUP-06 H2; Who's Next also searches plain first + last, defect 107-D1, in 50f62c8)_
+- [x] ITER-061 — Place on Sunday from the person window on Who's Next _(completed 2026-12-02, e043785 — GROUP-06 H3; the refusal stands out in amber since 50f62c8)_
+- [x] ITER-062 — Sunday fill summaries in the Planner's Sunday/month picker _(completed 2026-12-02, 50f62c8 — GROUP-06 H4: one Sunday list for all four pickers. Walked by Claude as scenario 107; the user's hands-on test is still to come, and two follow-ups are undecided: a full-width When button on a phone, initials for same-name people in a follow-up)_
 - [x] ITER-052 — Public Zoom self-registration with bishopric approval _(completed 2026-11-23, 6b8006b + b1bcbbf + 3c0ccc2 — a public sign-up page reached from the programme QR code, auto-approve from the ITER-053 pool, a private status page behind a hashed token, unanimous bishopric approval with Let's talk first and Not this time, roster-matching to-dos, and emails to the registrant and the bishopric sent after the write. z3c's emails still to be seen arriving on production)_
 - [x] ITER-039 — Move the app to wardleadershiptools.com and send email from it _(completed 2026-11-22, d075b8e — www and the old wlt-iota.vercel.app both 308 to the new domain with the path kept; Supabase SMTP and `RESEND_FROM_ADDRESS` send from noreply@wardleadershiptools.com, so a reset reaches any inbox and the app's own email is on. Dashboard-only)_
 - [x] ITER-055 — Bishopric Visits: the ward-wide visiting effort _(completed 2026-11-20, 73749b9 — eight slices: bv1 per-organization sharing 393a98c, bv2 the sub-view machine 280b9aa, bv3 partly reached cd8823b, bv4 sweep goals and Past goals 9b1dcf8, bv5 assigning households fecc891, bv6 companions and invites 65fcc38, bv7 follow-ups and bishopric discussion 69ded73, bv8 group by street 73749b9)_

@@ -1,7 +1,10 @@
 # ITER-065: Drop middle names, and use goes-by everywhere in the Planner
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-02
+**Commit:** 7acb162
+**Plan:** plans/sacrament-planner-refinements-2.md
 **Created:** 2026-11-16
 
 ## Summary

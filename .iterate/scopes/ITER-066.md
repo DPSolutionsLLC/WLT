@@ -1,7 +1,10 @@
 # ITER-066: Messages window — tabs that fit on a phone, references grouped with their links
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-02
+**Commit:** ccc83ca
+**Plan:** plans/sacrament-planner-refinements-2.md
 **Created:** 2026-11-16
 
 ## Summary

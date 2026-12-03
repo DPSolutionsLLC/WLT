@@ -2,7 +2,7 @@
 id: sacrament-planner-refinements-2
 type: feature
 iter: [ITER-066, ITER-065, ITER-061, ITER-062]
-commits: []
+commits: ["ccc83ca", "7acb162", "e043785", "50f62c8"]
 date: 2026-12-02
 files:
   - lib/sacramentPlanner/assets/body.html

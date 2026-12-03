@@ -1,7 +1,10 @@
 # ITER-061: Place on Sunday from the person window on Who's Next
 
 **Type:** Modification
-**Status:** Backlogged
+**Status:** Completed
+**Completed:** 2026-12-02
+**Commit:** e043785
+**Plan:** plans/sacrament-planner-refinements-2.md
 **Created:** 2026-11-15
 
 ## Summary
