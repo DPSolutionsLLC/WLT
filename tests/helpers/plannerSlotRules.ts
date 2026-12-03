@@ -44,7 +44,11 @@ export type PlannerSlotRules = {
   withoutLastEmptySpeaker(slots: PlannerSlot[]): PlannerSlot[] | null;
   slotFill(slots: PlannerSlot[], kind: "talk" | "prayer"): SlotFill;
   callEditable(date: string, today: string, inHistory: boolean): boolean;
-  callMatches(slot: PlannerSlot, query: string): boolean;
+  callMatches(slot: PlannerSlot, query: string, also?: (name: string) => string[]): boolean;
+  turnedName(key: string): string;
+  plainName(key: string, goesBy: string): string;
+  middleInitial(key: string): string;
+  nameMap(people: { name: string; goesBy: string }[]): Record<string, { shown: string; printed: string }>;
   refGroups(refs?: { url?: string; label?: string }[]): string[];
 };
 
@@ -63,6 +67,10 @@ const RULE_NAMES: (keyof PlannerSlotRules)[] = [
   "slotFill",
   "callEditable",
   "callMatches",
+  "turnedName",
+  "plainName",
+  "middleInitial",
+  "nameMap",
   "refGroups",
 ];
 

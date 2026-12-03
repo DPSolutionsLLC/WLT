@@ -407,6 +407,7 @@ body.practice .usingas b{color:var(--accent)}
 .s-pdef{background:color-mix(in srgb,var(--mark) 22%,var(--surface));color:var(--ink);font-weight:700}
 /* GROUP-04 (plans/sacrament-planner-refinements.md) */
 .bulkmore{display:contents}
+.fullname{font-size:12px;font-weight:400}
 .fillline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
 .fillline .fillcount{font-size:12.5px;padding-inline:0}
 .slotbtns{display:inline-flex;gap:6px}

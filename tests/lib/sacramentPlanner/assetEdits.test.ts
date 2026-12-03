@@ -105,6 +105,27 @@ describe("the Sacrament Planner's edited assets", () => {
     expect(EXTRA_CSS.indexOf("#msgKind button{")).toBeGreaterThan(shared);
   });
 
+  it("builds the names before anything is computed from them, and rebuilds them on a goes-by save (H2)", () => {
+    const renderAll = functionBody("renderAll");
+    const names = renderAll.indexOf("rebuildNames();");
+    expect(names).toBeGreaterThan(-1);
+    expect(names).toBeLessThan(renderAll.indexOf("C = computed();"));
+    expect(BODY).toMatch(/if \(d\.gbysave !== undefined\)[^\n]*\n[^\n]*rebuildNames\(\);/);
+  });
+
+  it("reads a person's name through shownName and printedName alone (H2)", () => {
+    expect(BODY).not.toContain("callName");
+    expect(BODY).toMatch(/function honor\(name\)\{[^\n]*printedName\(name\)/);
+    const displayed = BODY.split("\n").filter((line) => !line.includes("dim fullname"));
+    expect(displayed.filter((line) => /esc\((p|c|d|h|sl)\.name\)\}</.test(line))).toEqual([]);
+    expect(functionBody("renderDue")).toContain("nameHit(p.name, q)");
+  });
+
+  it("does not mark a program sent before this release as changed (H2)", () => {
+    expect(functionBody("msgState")).toContain("msgSig(kind, s, legacyHonor)");
+    expect(functionBody("markMsgSent")).not.toContain("legacyHonor");
+  });
+
   it("keeps the slot-rules markers exactly once each", () => {
     expect(BODY.split(SLOT_RULES_START).length - 1).toBe(1);
     expect(BODY.split(SLOT_RULES_END).length - 1).toBe(1);

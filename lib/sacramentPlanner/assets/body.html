@@ -228,7 +228,7 @@ const isPerson = r => ROLES.includes(r);
 const rows = DATA.rows.map(r => ({id:r[0],date:r[1],type:r[2],role:r[3],printed:r[4],auto:r[5],status:r[6],note:r[7],key:r[8],file:r[9]}));
 const ward = DATA.ward.map(w => ({name:w[0],age:w[1],gender:w[2],phone:w[3]||"",phoneVia:w[4]||"",email:w[5]||""}));
 
-const state = { goesBy:{}, ask:{date:"", sel:new Set()}, fu:{date:"", sel:new Set(), sig:""}, fold:{plan:{}, calls:{}, pray:{}, follow:{}}, show:{prayers:true, speakers:true, music:true}, contacts:null, msgKind:"music", band:"", deferrals:{}, holds:{}, considers:{}, bishopric:null, rotation:null, me:"", meChosen:false, selected:new Set(),
+const state = { goesBy:{}, names:{}, ask:{date:"", sel:new Set()}, fu:{date:"", sel:new Set(), sig:""}, fold:{plan:{}, calls:{}, pray:{}, follow:{}}, show:{prayers:true, speakers:true, music:true}, contacts:null, msgKind:"music", band:"", deferrals:{}, holds:{}, considers:{}, bishopric:null, rotation:null, me:"", meChosen:false, selected:new Set(),
   nameFixes:{}, rowFixes:{}, added:{}, marks:{}, sundays:{}, extraDates:new Set(), dirty:new Set(),
   owners:{pray:null, plan:null, calls:null}, declining:null,
   bulkFolded:false, prayNote:{}, prayDate:{}, fillOpen:new Set(), monthView:null, callsPast:{on:false, from:"", to:"", sort:"desc", q:""},
@@ -274,7 +274,12 @@ const personByName = n => allPeople().find(p => p.name === n);
 // "Goes by" names (Jim for James). Stored per person in the goesBy collection, used in the program and every message.
 const goesBy = n => (n && state.goesBy && state.goesBy[n] && state.goesBy[n].goesBy) || "";
 const lastOf = n => { const i = (n||"").indexOf(","); return i < 0 ? "" : n.slice(0,i).trim(); };
-const callName = n => { const g = goesBy(n); if (!g) return firstLast(n); const l = lastOf(n); return l && !g.includes(" ") ? `${g} ${l}` : g; };
+// A person is stored under their ward-list name ("Smith, James Robert"); only these two decide how that name reads.
+function rebuildNames(){ state.names = nameMap(allPeople().map(p => ({name: p.name, goesBy: goesBy(p.name)}))); }
+const shownName = n => n ? state.names[n]?.shown ?? plainName(n, goesBy(n)) : "";
+const printedName = n => n ? state.names[n]?.printed ?? plainName(n, goesBy(n)) : "";
+// a search may use the ward-list name, either order, the name on screen or the goes-by; q is already lower-cased
+const nameHit = (n, q) => !q || [n || "", firstLast(n || ""), shownName(n), goesBy(n)].some(x => x.toLowerCase().includes(q));
 function gbyHtml(name){
   if (!name || name === NONE_LABEL) return "";
   const g = goesBy(name);
@@ -286,7 +291,7 @@ async function saveGoesBy(name, val){
   val = val.trim(); const first = firstLast(name).split(" ")[0];
   if (val.toLowerCase() === first.toLowerCase()) val = "";
   return write(db => val ? db.collection("goesBy").doc(hash(name)).set({name, goesBy: val, by: state.me || "", at: new Date().toISOString()}) : db.collection("goesBy").doc(hash(name)).delete(),
-    val ? `${firstLast(name)} goes by ${val}` : `Cleared the name ${first} goes by`);
+    val ? `${shownName(name)} goes by ${val}` : `Cleared the name ${first} goes by`);
 }
 const bishopric = () => (state.bishopric && state.bishopric.length ? state.bishopric : DEFAULT_BISHOPRIC).filter(m => m.name);
 const rotation = () => (state.rotation && state.rotation.order && state.rotation.order.length ? state.rotation : DEFAULT_ROTATION);
@@ -413,11 +418,45 @@ function slotFill(slots, kind){
 }
 function daysBetween(from, to){ return Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 864e5); }
 function callEditable(date, today, inHistory){ return !inHistory && (date >= today || daysBetween(date, today) <= 9); }
-function callMatches(slot, query){
+function callMatches(slot, query, also = () => []){
   const q = String(query || "").trim().toLowerCase(); if (!q) return true;
-  const turned = n => { const i = n.indexOf(","); return i < 0 ? n : n.slice(i + 1).trim() + " " + n.slice(0, i).trim(); };
   const names = [slot.name, ...(slot.history || []).map(h => h.name), ...(slot.past || []).map(p => p.name)].filter(Boolean);
-  return names.some(n => n.toLowerCase().includes(q) || turned(n).toLowerCase().includes(q));
+  return names.some(n => [n, turnedName(n), ...also(n)].some(x => x.toLowerCase().includes(q)));
+}
+function turnedName(key){ const i = key.indexOf(","); return i < 0 ? key : key.slice(i + 1).trim() + " " + key.slice(0, i).trim(); }
+function plainName(key, goesBy){
+  const at = key.indexOf(","), last = at < 0 ? "" : key.slice(0, at).trim();
+  if (goesBy) return goesBy.includes(" ") || !last ? goesBy : `${goesBy} ${last}`;
+  return at < 0 ? key : `${key.slice(at + 1).trim().split(/\s+/)[0]} ${last}`.trim();
+}
+function middleInitial(key){
+  const at = key.indexOf(","); if (at < 0) return "";
+  const middle = key.slice(at + 1).trim().split(/\s+/).slice(1).find(w => !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
+  return middle ? middle[0].toUpperCase() : "";
+}
+// What each person is called: "shown" on screens, always distinguishable, and "printed" on the program.
+// Keyed by the ward-list name; the shown name is display text only and is never a key.
+function nameMap(people){
+  const out = Object.create(null), list = [];
+  for (const {name, goesBy} of people) if (name && !out[name]) { const plain = plainName(name, goesBy); list.push(out[name] = {name, goesBy, shown: plain, printed: plain}); }
+  const clashes = (items, field) => {
+    const groups = new Map();
+    for (const p of items) { const k = p[field].toLowerCase(); groups.set(k, [...(groups.get(k) || []), p]); }
+    return [...groups.values()].filter(g => g.length > 1);
+  };
+  for (const group of clashes(list, "shown")) {
+    const withMiddle = group.filter(p => !p.goesBy && middleInitial(p.name));
+    for (const p of withMiddle) { const [first, last] = [plainName(p.name, "").split(" ")[0], p.name.slice(0, p.name.indexOf(",")).trim()]; p.shown = p.printed = `${first} ${middleInitial(p.name)}. ${last}`; }
+    for (const same of clashes(withMiddle, "shown")) for (const p of same) p.shown = p.printed = turnedName(p.name);
+  }
+  for (const group of clashes(list, "shown")) {
+    const turned = group.map(p => turnedName(p.name).toLowerCase());
+    for (const p of group) { const t = turnedName(p.name), telling = t !== p.shown && turned.filter(x => x === t.toLowerCase()).length === 1; p.suffix = telling ? t : p.name; }
+    for (const p of group) p.shown = `${p.shown} (${p.suffix})`;
+  }
+  const map = Object.create(null);
+  for (const p of list) map[p.name] = {shown: p.shown, printed: p.printed};
+  return map;
 }
 function refGroups(refs){
   return (refs || []).filter(Boolean).map(r => {
@@ -436,7 +475,7 @@ function planEntries(){
 }
 function computed(){
   const res = rows.map(r => ({ r, f: resolve(r) }));
-  for (const e of planEntries()) if (e.date <= TODAY) res.push({ r:{id:`plan-${e.date}-${e.i}`, date:e.date, role:e.role, printed:firstLast(e.person), auto:e.person, status:"Logged", note:"", key:"", file:"Logged on Sundays tab", logged:true}, f:{person:e.person, role:e.role, how:"auto", roleFixed:false, ignored:false} });
+  for (const e of planEntries()) if (e.date <= TODAY) res.push({ r:{id:`plan-${e.date}-${e.i}`, date:e.date, role:e.role, printed:printedName(e.person), auto:e.person, status:"Logged", note:"", key:"", file:"Logged on Sundays tab", logged:true}, f:{person:e.person, role:e.role, how:"auto", roleFixed:false, ignored:false} });
   res.sort((a,b) => a.r.date.localeCompare(b.r.date));
   const stats = {};
   const S = n => stats[n] ||= {talks:0,prayers:0,lastTalk:"",lastPrayer:"",items:[],next:[]};
@@ -528,11 +567,11 @@ async function agreeDefer(name, note){
   let next = {...cur, approvals, log};
   const done = all.every(n => approvals.includes(n));
   if (done) { const count = (cur.count||0) + 1, until = deferUntil(name, count); next = {...next, status:"deferred", scope:"all", approvals:[], count, until}; log.push({at:TODAY, by:"Everyone agreed", action:"Deferred", until}); }
-  return saveRecord(name, next, done ? `${name} deferred until ${fmt(next.until)}` : `You agreed. Waiting on ${all.filter(n => !approvals.includes(n)).join(", ")}`);
+  return saveRecord(name, next, done ? `${shownName(name)} deferred until ${fmt(next.until)}` : `You agreed. Waiting on ${all.filter(n => !approvals.includes(n)).join(", ")}`);
 }
 async function keepActive(name, note, action){
   const cur = state.deferrals[name]; if (!cur) return;
-  return saveRecord(name, {...cur, status:"active", approvals:[], until:"", away:false, log:[...(cur.log||[]), {at:TODAY, by:state.me, action: action || "Kept active", note}]}, `${name} is back in the list`);
+  return saveRecord(name, {...cur, status:"active", approvals:[], until:"", away:false, log:[...(cur.log||[]), {at:TODAY, by:state.me, action: action || "Kept active", note}]}, `${shownName(name)} is back in the list`);
 }
 async function addLog(name, entry, patch){
   const cur = state.deferrals[name] || blankRecord(name);
@@ -544,6 +583,7 @@ async function addLog(name, entry, patch){
 let C = computed();
 function renderAll(){
   for (const k of Object.keys(state.sundays)) state.sundays[k] = normSunday(state.sundays[k]);
+  rebuildNames();
   C = computed();
   const people = allPeople();
   $("peopleList").innerHTML = `<option value="${NONE_LABEL}"></option>` + people.map(p => `<option value="${esc(p.name)}"></option>`).join("");
@@ -655,7 +695,7 @@ function renderDue(){
   const minAge = band === "youth" ? 12 : band === "adult" ? 19 : (+$("minAge").value || 0), maxAge = band === "youth" ? 18 : band === "adult" ? Infinity : (maxRaw === "" ? Infinity : +maxRaw);
   // ages we don't know (people added by hand without one) count as adults
   const list = allPeople().filter(p => band || minAge > 0 || maxAge < Infinity ? (p.age != null && p.age >= minAge && p.age <= maxAge) || (p.age == null && (band === "adult" || (!band && minAge === 0))) : true)
-    .filter(p => !q || p.name.toLowerCase().includes(q)).map(p => {
+    .filter(p => nameHit(p.name, q)).map(p => {
     const s = C.stats[p.name] || EMPTY; return {p, s, key: lastFor(s, m)};
   }).filter(x => {
     const ds = deferState(x.p.name);
@@ -669,8 +709,8 @@ function renderDue(){
   const html = [], considering = new Set(Object.values(state.considers).filter(c => c.owner === state.me).map(c => c.name));
   list.forEach(({p,s,key}, i) => {
     const since = daysSince(key), mk = isMarked(p.name), sel = state.selected.has(p.name), rec = state.deferrals[p.name];
-    html.push(`<tr class="clickable ${mk?'marked':''}" data-person="${esc(p.name)}"><td><input type="checkbox" class="chk" data-sel="${esc(p.name)}" ${sel?'checked':''} aria-label="Select ${esc(p.name)}" ${dis()}></td><td><button class="star ${mk?'on':''}" data-mark="${esc(p.name)}" aria-label="${mk?'Remove flag from':'Flag'} ${esc(p.name)}" aria-pressed="${mk}" ${dis()}>${mk?'★':'☆'}</button></td>
-      <td class="dim">${i+1}</td><td class="name">${esc(p.name)}${p.added?' <span class="chip s-none">added</span>':''} ${tieChip(p.name)} ${deferChip(p.name)}</td><td class="num">${p.age ?? ""}</td>
+    html.push(`<tr class="clickable ${mk?'marked':''}" data-person="${esc(p.name)}"><td><input type="checkbox" class="chk" data-sel="${esc(p.name)}" ${sel?'checked':''} aria-label="Select ${esc(shownName(p.name))}" ${dis()}></td><td><button class="star ${mk?'on':''}" data-mark="${esc(p.name)}" aria-label="${mk?'Remove flag from':'Flag'} ${esc(shownName(p.name))}" aria-pressed="${mk}" ${dis()}>${mk?'★':'☆'}</button></td>
+      <td class="dim">${i+1}</td><td class="name">${esc(shownName(p.name))}${p.added?' <span class="chip s-none">added</span>':''} ${tieChip(p.name)} ${deferChip(p.name)}</td><td class="num">${p.age ?? ""}</td>
       <td>${s.lastTalk?dateBtn(s.lastTalk,p.name):'<span class="dim">never</span>'}</td><td>${s.lastPrayer?dateBtn(s.lastPrayer,p.name):'<span class="dim">never</span>'}</td>
       <td class="num">${s.talks||'<span class="dim">–</span>'}</td><td class="num">${s.prayers||'<span class="dim">–</span>'}</td>
       <td class="num">${since==null?'<span class="never">Never</span>':since.toLocaleString()}</td>
@@ -683,7 +723,7 @@ function renderDue(){
       const prop = dst && dst.kind === "pending" ? [...(dst.d.log || [])].reverse().find(l => l.action === "Proposed deferral") : null;
       const deferBox = h ? `<p class="note">On the do-not-ask list until ${fmt(h.until)}.</p>` :
         dst && dst.kind === "pending" && state.me && !(dst.d.approvals || []).includes(state.me) ?
-        `<div class="pendbox"><div><b>${esc(joinAnd((dst.d.approvals || []).map(n => n === state.me ? "you" : n)))}</b> ${(dst.d.approvals||[]).length > 1 ? "have" : "has"} asked to defer ${esc(firstLast(p.name))}${prop && prop.reason ? ` · ${esc(prop.reason)}` : ""}${prop && prop.note ? ` · “${esc(prop.note)}”` : ""}. It needs all ${bishopric().length} of you for a first deferral.</div>
+        `<div class="pendbox"><div><b>${esc(joinAnd((dst.d.approvals || []).map(n => n === state.me ? "you" : n)))}</b> ${(dst.d.approvals||[]).length > 1 ? "have" : "has"} asked to defer ${esc(shownName(p.name))}${prop && prop.reason ? ` · ${esc(prop.reason)}` : ""}${prop && prop.note ? ` · “${esc(prop.note)}”` : ""}. It needs all ${bishopric().length} of you for a first deferral.</div>
           <div class="dact"><input type="text" data-anote placeholder="Note (optional)"><button class="btn small primary" data-agree="${esc(p.name)}" ${dis()}>Agree to defer</button><button class="btn small" data-keep="${esc(p.name)}" ${dis()}>Keep active</button>${prayDef}</div></div>` :
         dst && dst.kind !== "back" ? `<div class="dact"><button class="btn small" data-bringback="${esc(p.name)}" ${dis()}>Bring back now</button>${prayDef}</div>` :
         `<div class="dact"><select data-dreason="${esc(p.name)}">${REASONS.map(r=>`<option>${r}</option>`).join("")}</select><input type="text" data-dnote="${esc(p.name)}" placeholder="Note (optional)"><button class="btn small" data-defer1="${esc(p.name)}" ${dis()}>Defer</button>${prayDef}</div>`;
@@ -704,8 +744,8 @@ function personModal(m){
   let el = $("personModal");
   if (!m) { if (el) el.remove(); return; }
   if (el && el.dataset.who === m.p.name && el.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;  // don't wipe what they're typing
-  const body = `<div class="pmodal" role="dialog" aria-modal="true" aria-label="${esc(m.p.name)}">
-      <div class="pmodal-h"><button class="star ${m.mk?'on':''}" data-mark="${esc(m.p.name)}" aria-label="Flag">${m.mk?'★':'☆'}</button><div class="grow"><div class="name">${esc(m.p.name)}</div><div class="dim" style="font-size:12.5px">${m.p.age != null ? `Age ${m.p.age} · ` : ""}last talk ${m.s.lastTalk ? fmtShort(m.s.lastTalk) : "never"} · last prayer ${m.s.lastPrayer ? fmtShort(m.s.lastPrayer) : "never"}</div></div><button class="btn small primary" data-closeperson>Done</button></div>
+  const body = `<div class="pmodal" role="dialog" aria-modal="true" aria-label="${esc(shownName(m.p.name))}">
+      <div class="pmodal-h"><button class="star ${m.mk?'on':''}" data-mark="${esc(m.p.name)}" aria-label="Flag">${m.mk?'★':'☆'}</button><div class="grow"><div class="name">${esc(shownName(m.p.name))}</div><div class="dim" style="font-size:12.5px">${m.p.age != null ? `Age ${m.p.age} · ` : ""}last talk ${m.s.lastTalk ? fmtShort(m.s.lastTalk) : "never"} · last prayer ${m.s.lastPrayer ? fmtShort(m.s.lastPrayer) : "never"}</div></div><button class="btn small primary" data-closeperson>Done</button></div>
       <div class="pmodal-b">${m.inner}</div></div>`;
   if (!el) { el = document.createElement("div"); el.id = "personModal"; el.className = "pmodal-bg"; document.body.appendChild(el); el.addEventListener("click", e => { if (e.target === el) closePersonModal(); }); }
   const keep = el.querySelector(".pmodal-b")?.scrollTop || 0;
@@ -746,8 +786,8 @@ function openProgram(date, who){
   const meta = DATA.meetings[date] || [(state.sundays[date]||{}).type || "Regular", "Logged on Sundays tab", ""];
   const ages = Object.fromEntries(allPeople().map(p => [p.name, p.age]));
   const person = x => { const n = x.f.person, mine = n && n === who, rf = state.rowFixes[x.r.id];
-    if (rf && rf.vacant) return `<span><span class="dim">Unknown</span> <s class="dim">${esc(firstLast(rf.was || x.r.printed || ""))}</s></span>`;
-    return `<span class="${mine?'me':''}">${n ? esc(firstLast(n)) : `<span class="dim">${esc(x.r.printed)}</span>`}${n && ages[n] != null ? ` <span class="age">· ${ages[n]} today</span>` : ''}${x.f.role === "Youth Speaker" ? ' <span class="chip s-plan">youth</span>' : ''}</span>`; };
+    if (rf && rf.vacant) return `<span><span class="dim">Unknown</span> <s class="dim">${esc(shownName(rf.was || x.r.printed || ""))}</s></span>`;
+    return `<span class="${mine?'me':''}">${n ? esc(shownName(n)) : `<span class="dim">${esc(x.r.printed)}</span>`}${n && ages[n] != null ? ` <span class="age">· ${ages[n]} today</span>` : ''}${x.f.role === "Youth Speaker" ? ' <span class="chip s-plan">youth</span>' : ''}</span>`; };
   const block = (label, arr) => `<span>${label}</span><span class="who">${arr.length ? arr.map(person).join("") : '<span class="dim">—</span>'}</span>`;
   const pick = role => items.filter(x => x.f.role === role), talks = items.filter(x => isTalk(x.f.role));
   const all = programDates(), i = all.indexOf(date), prev = all[i-1], next = all[i+1];
@@ -774,7 +814,7 @@ function openProgram(date, who){
 function closeProgram(){ $("overlay").hidden = true; $("overlay").innerHTML = ""; }
 
 // ---------- program lines & messages ----------
-function honor(name){ const p = personByName(name); if (!p || p.age == null || p.age < 18) return callName(name); return (p.gender === "F" ? "Sister " : p.gender === "M" ? "Brother " : "") + callName(name); }
+function honor(name){ const p = personByName(name); if (!p || p.age == null || p.age < 18) return printedName(name); return (p.gender === "F" ? "Sister " : p.gender === "M" ? "Brother " : "") + printedName(name); }
 function hymnText(sl){ return sl.role === "Musical Number" ? [sl.performer, sl.title ? `“${sl.title}”` : ""].filter(Boolean).join(", ") : [sl.number ? `#${sl.number}` : "", sl.title ? `“${sl.title}”` : ""].filter(Boolean).join(" "); }
 // who conducted: read from the agendas for past Sundays; picked on the Sunday card for planned ones
 function conductLabel(name){
@@ -787,16 +827,16 @@ function conductorOf(date){
   if (s) return conductLabel(s.conducting || ownerOf(date) || "");
   return (DATA.conduct || {})[date] || "";
 }
-function programLines(s){
+function programLines(s, titled = honor){
   const out = [];
   const cond = s.conducting || (s.date ? ownerOf(s.date) : "");  // the month's owner conducts unless someone else is picked
   if (cond) out.push({label:"Conducting", text: conductLabel(cond), byDefault: !s.conducting});
   for (const sl of s.slots){
     if (isMusic(sl.role)) out.push({label: sl.role === "Musical Number" ? "Musical Number" : sl.role, text: hymnText(sl), music:true, sl, sid:sl.id});
-    else if (sl.role === "Opening Prayer") out.push({label:"Invocation", text: sl.name ? honor(sl.name) : "", person:sl.name, sid:sl.id, sl});
-    else if (sl.role === "Closing Prayer") out.push({label:"Benediction", text: sl.name ? honor(sl.name) : "", person:sl.name, sid:sl.id, sl});
+    else if (sl.role === "Opening Prayer") out.push({label:"Invocation", text: sl.name ? titled(sl.name) : "", person:sl.name, sid:sl.id, sl});
+    else if (sl.role === "Closing Prayer") out.push({label:"Benediction", text: sl.name ? titled(sl.name) : "", person:sl.name, sid:sl.id, sl});
     else if (isMarker(sl.role)) out.push({label:"", text: MARKERS[sl.role]});
-    else out.push({label: sl.role, text: sl.name ? honor(sl.name) : "", topic: sl.topic, person:sl.name, sl, sid:sl.id});
+    else out.push({label: sl.role, text: sl.name ? titled(sl.name) : "", topic: sl.topic, person:sl.name, sl, sid:sl.id});
   }
   return out;
 }
@@ -835,9 +875,16 @@ function buildMessage(kind, s){
 }
 // ---------- music coordinator / executive secretary: sent tracking ----------
 const MSG_NAME = {music:"music coordinator", exec:"executive secretary"};
-function msgSig(kind, s){
+// A sent program keeps its printed text as its signature. Signatures stored before 2026-11-29 were made with
+// full names, so they are compared that way too, or dropping middle names would mark every one "changed since sent".
+function legacyHonor(name){
+  const g = goesBy(name), l = lastOf(name), called = !g ? firstLast(name) : l && !g.includes(" ") ? `${g} ${l}` : g, p = personByName(name);
+  if (!p || p.age == null || p.age < 18) return called;
+  return (p.gender === "F" ? "Sister " : p.gender === "M" ? "Brother " : "") + called;
+}
+function msgSig(kind, s, titled){
   if (kind === "music") return JSON.stringify([s.slots.filter(sl => isTalk(sl.role)).map(sl => [sl.topic||"", sl.role]), s.slots.filter(sl => isMusic(sl.role)).map(sl => [sl.role, sl.number||"", sl.title||"", sl.performer||""])]);
-  return JSON.stringify(programLines(s).filter(l => l.label && !l.byDefault).map(l => [l.label, l.text || ""]));
+  return JSON.stringify(programLines(s, titled).filter(l => l.label && !l.byDefault).map(l => [l.label, l.text || ""]));
 }
 function programReady(s){
   const people = s.slots.filter(sl => isPerson(sl.role));
@@ -847,7 +894,7 @@ function programReady(s){
 }
 function msgState(kind, s){
   const sent = ((state.sundays[s.date] || s).msgSent || {})[kind];
-  if (sent) return {sent, changed: sent.sig !== msgSig(kind, s)};
+  if (sent) return {sent, changed: sent.sig !== msgSig(kind, s) && sent.sig !== msgSig(kind, s, legacyHonor)};
   return {sent:null, ready: programReady(s)};
 }
 function msgChips(date, s){
@@ -1067,7 +1114,7 @@ function renderFollow(){
     if (o.done) chips.push(`<span class="chip s-acc">All done</span>`);
     const fs = state.fold.follow[date] || (active ? "open" : (o.done || isPhone()) ? "closed" : "open"), closed = fs === "closed";
     const list = o.people.map(sl => `<label class="furow"><input type="checkbox" class="chk" data-fusel="${sl.id}" data-fudate="${date}" ${sel.has(sl.id)?'checked':''}>
-      <span><span class="name">${esc(firstLast(sl.name))}</span>${goesBy(sl.name)?` <span class="dim">(goes by ${esc(goesBy(sl.name))})</span>`:''} <span class="dim">· ${esc(sl.role)}${sl.topic?` · ${esc(sl.topic)}`:''}</span><br>
+      <span><span class="name">${esc(shownName(sl.name))}</span> <span class="dim">· ${esc(sl.role)}${sl.topic?` · ${esc(sl.topic)}`:''}</span><br>
       <span class="chip ${STATUS_CLASS[sl.status]||''}">${STATUS_LABEL[sl.status]||''}</span>${sl.followAt?` <span class="chip s-acc">Follow-up sent ${fmtShort(sl.followAt)}${sl.followBy?` · ${esc(shortName(sl.followBy))}`:''}</span>`:''}${sl.status !== "accepted" ? ` <button class="btn small" type="button" data-fuacc="${date}|${sl.id}" ${dis()}>Mark accepted</button>` : ''} <button class="btn small link" type="button" data-slotremove="${date}|${sl.id}" ${dis()}>Remove</button></span></label>`).join("");
     let msg = `<p class="note" style="margin:0">Tick one or more people to write their follow-up.</p>`;
     const chosen = o.people.filter(sl => sel.has(sl.id));
@@ -1075,11 +1122,11 @@ function renderFollow(){
       const sig = date + "|" + fuContent(chosen);
       if ($("fuText") && state.fu.sig === sig) keepText = $("fuText").value;
       state.fu.sig = sig;
-      const contactsHtml = chosen.map(sl => { const p = personByName(sl.name) || {}; return contactCard(firstLast(sl.name), p.phone, p.email, p.phoneVia); }).join("");
+      const contactsHtml = chosen.map(sl => { const p = personByName(sl.name) || {}; return contactCard(shownName(sl.name), p.phone, p.email, p.phoneVia); }).join("");
       msg = `${contactsHtml}<textarea id="fuText" rows="14" aria-label="Follow-up message"></textarea>
         <div class="pactions"><button class="btn primary" data-fucopy>Copy</button><button class="btn" data-fureword>Reword</button><button class="btn" data-fuclaude ${state.sample?'':'hidden'}>Write it fresh with Claude</button><button class="btn" data-fusent ${dis()}>Mark follow-up sent</button><span class="dim" id="fuStatus" style="font-size:12.5px"></span></div>`;
     }
-    const left = [o.notAccepted.length ? `${o.notAccepted.map(sl => esc(firstLast(sl.name))).join(", ")} ${o.notAccepted.length === 1 ? "isn't" : "aren't"} marked accepted yet` : "",
+    const left = [o.notAccepted.length ? `${o.notAccepted.map(sl => esc(shownName(sl.name))).join(", ")} ${o.notAccepted.length === 1 ? "isn't" : "aren't"} marked accepted yet` : "",
                   o.noFollow.length ? `${o.noFollow.length === 1 ? "1 person still needs" : o.noFollow.length + " people still need"} a follow-up` : ""].filter(Boolean).join(" · ");
     const pastBox = past && !o.done ? `<div class="fupast"><span><b>This Sunday has passed.</b> ${left || "Finish the follow-through"} so the history is complete.</span><button class="btn small" data-fuclose="${date}" ${dis()}>Close out</button></div>` : "";
     return `<article class="fucard ${closed?'folded':''} ${past?'past':''}" data-fdate="${date}">
@@ -1128,8 +1175,8 @@ function renderAsk(keepText){
   const people = s.slots.filter(sl => isPerson(sl.role) && sl.name), chosen = people.filter(sl => state.ask.sel.has(sl.id));
   const prev = keepText && $("askText") ? $("askText").value : null;
   $("askBody").innerHTML = `<div class="fulist" style="padding:6px 12px">${people.map(sl => `<label class="furow"><input type="checkbox" class="chk" data-asksel="${sl.id}" ${state.ask.sel.has(sl.id)?'checked':''}>
-      <span><span class="name">${esc(firstLast(sl.name))}</span>${goesBy(sl.name)?` <span class="dim">(goes by ${esc(goesBy(sl.name))})</span>`:''} <span class="dim">· ${esc(sl.role)}</span> <span class="chip ${STATUS_CLASS[sl.status]||''}">${sl.msgAt && sl.status !== "accepted" ? "Messaged " + fmtShort(sl.msgAt) : (STATUS_LABEL[sl.status]||"")}</span></span></label>`).join("")}</div>
-    ${chosen.length ? `${chosen.map(sl => { const p = personByName(sl.name) || {}; return contactCard(firstLast(sl.name), p.phone, p.email, p.phoneVia); }).join("")}
+      <span><span class="name">${esc(shownName(sl.name))}</span> <span class="dim">· ${esc(sl.role)}</span> <span class="chip ${STATUS_CLASS[sl.status]||''}">${sl.msgAt && sl.status !== "accepted" ? "Messaged " + fmtShort(sl.msgAt) : (STATUS_LABEL[sl.status]||"")}</span></span></label>`).join("")}</div>
+    ${chosen.length ? `${chosen.map(sl => { const p = personByName(sl.name) || {}; return contactCard(shownName(sl.name), p.phone, p.email, p.phoneVia); }).join("")}
       <textarea id="askText" rows="9" style="width:100%;font:14px/1.5 var(--body)" aria-label="Invitation message"></textarea>
       <div class="pactions"><button class="btn primary" data-askcopy>Copy</button><button class="btn" data-askreword>Reword</button><button class="btn" data-askclaude ${state.sample?'':'hidden'}>Write it fresh with Claude</button><button class="btn" data-askmark ${dis()}>Mark as messaged</button><span class="dim" id="askStatus" style="font-size:12.5px"></span></div>`
       : `<p class="note">Tick who you're writing to. Tick two for one message to both.</p>`}`;
@@ -1167,7 +1214,7 @@ function renderPray(){
       : `<select data-placedate aria-label="Sunday">${dates.map(d => `<option value="${d}" ${d===placeDate?'selected':''}>${fmtShort(d)}</option>`).join("")}</select>
         <button class="btn small primary" data-place="${c.id}" ${dis()} ${dates.length?'':'disabled'}>Place on Sunday</button><button class="btn small" data-release="${c.id}" ${dis()}>Release</button>`;
     return `<article class="pcard2 ${closed?'folded':''}" data-cid="${c.id}">
-      <div><div class="name pname" style="font-size:15px"><button class="btn small icon fold" data-fold="pray|${c.id}" aria-expanded="${!closed}" aria-label="${closed?'Expand':'Collapse'} ${esc(c.name)}">${closed?'▸':'▾'}</button> ${esc(c.name)} <span class="chip ${c.kind==='talk'?'s-plan':c.kind==='deferral'?'s-pdef':'s-ok'}">${c.kind === "talk" ? "Talk" : c.kind === "deferral" ? "♡ Praying about their deferral" : "Prayer"}</span> ${deferChip(c.name)}${c.topic ? ` <span class="ptopic dim">· ${esc(c.topic)}</span>` : ""}</div>
+      <div><div class="name pname" style="font-size:15px"><button class="btn small icon fold" data-fold="pray|${c.id}" aria-expanded="${!closed}" aria-label="${closed?'Expand':'Collapse'} ${esc(shownName(c.name))}">${closed?'▸':'▾'}</button> ${esc(shownName(c.name))} <span class="chip ${c.kind==='talk'?'s-plan':c.kind==='deferral'?'s-pdef':'s-ok'}">${c.kind === "talk" ? "Talk" : c.kind === "deferral" ? "♡ Praying about their deferral" : "Prayer"}</span> ${deferChip(c.name)}${c.topic ? ` <span class="ptopic dim">· ${esc(c.topic)}</span>` : ""}</div>
         <div class="dim pmeta" style="font-size:12.5px">Last talk ${s.lastTalk?dateBtn(s.lastTalk,c.name):'never'} · last prayer ${s.lastPrayer?dateBtn(s.lastPrayer,c.name):'never'} · added by ${esc(c.owner)} ${fmtShort(c.at)}</div>
         ${used.length ? `<div class="usedline">⚑ ${used.join(" · ")}</div>` : ''}
         ${dl ? `<div class="warnline">${esc(dl.action)} on ${fmt(dl.at)}${dl.reason?` · ${esc(dl.reason)}`:''}${dl.note?` · “${esc(dl.note)}”`:''} (${esc(dl.by)})</div>` : ''}</div>
@@ -1221,7 +1268,7 @@ async function changeSpeakerSlots(date, add){
   return write(db => db.collection("sundays").doc(date).set(s), `${fmtShort(date)}: ${n} speaking slot${n === 1 ? "" : "s"}`);
 }
 function peopleLines(people){
-  return people.map(p => `<span class="dim">${esc(p.role)}</span><span>${p.name ? esc(firstLast(p.name)) : '<span class="dim">Open</span>'} <span class="chip ${STATUS_CLASS[p.status] || ""}">${STATUS_LABEL[p.status] || ""}</span></span>`).join("");
+  return people.map(p => `<span class="dim">${esc(p.role)}</span><span>${p.name ? esc(shownName(p.name)) : '<span class="dim">Open</span>'} <span class="chip ${STATUS_CLASS[p.status] || ""}">${STATUS_LABEL[p.status] || ""}</span></span>`).join("");
 }
 function openSlotPeople(date, kind){
   const f = slotFill((state.sundays[date] || blankSunday(date)).slots, kind), what = kind === "prayer" ? "Prayers" : "Speakers";
@@ -1253,7 +1300,7 @@ function renderMonthView(opening){
   };
   const keep = ov.querySelector(".modal") ? ov.querySelector(".modal").scrollTop : 0;
   ov.innerHTML = `<div class="modal monthpop" role="dialog" aria-modal="true" aria-labelledby="monthTitle" data-monthview>
-    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 id="monthTitle">${esc(t.label)} · ${talk ? "Talk" : "Prayer"} for ${esc(firstLast(c.name))}</h3><span class="grow"></span><button class="btn small" type="button" data-closeprog>Close</button></div>
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 id="monthTitle">${esc(t.label)} · ${talk ? "Talk" : "Prayer"} for ${esc(shownName(c.name))}</h3><span class="grow"></span><button class="btn small" type="button" data-closeprog>Close</button></div>
     ${dates.map(block).join("") || `<p class="note">No Sundays left in ${esc(fmtMonth(t.ym))}.</p>`}</div>`;
   ov.hidden = false; if (!opening) ov.querySelector(".modal").scrollTop = keep;
 }
@@ -1275,7 +1322,7 @@ async function runAutoRelease(){
     if (await write(db => db.collection("considers").doc(c.id).delete())) addLog(c.name, {action:`Considered for a ${c.kind}, released automatically after ${fmtMonth(c.month)}`}); }
 }
 async function addConsider(name, kind, when, topic){
-  if (holdState(name)) { toast(`${name} is on the do-not-ask list`); return false; }
+  if (holdState(name)) { toast(`${shownName(name)} is on the do-not-ask list`); return false; }
   if (Object.values(state.considers).some(c => c.name === name && c.kind === kind && c.owner === state.me)) return "dup";
   const [k, v] = when.split(":"), id = rid();
   const doc = {id, name, kind, target: k === "d" ? v : "", month: k === "d" ? ymOf(v) : v, topic: topic || "", owner: state.me, at: TODAY};
@@ -1285,18 +1332,18 @@ async function addConsider(name, kind, when, topic){
 // warns instead of quietly growing a slot; only "Add a speaker anyway" adds one.
 const unsavedSunday = date => !!document.querySelector(`.pcard.dirty[data-date="${date}"]`);
 async function placeConsider(c, date, topic, opts){
-  if (unsavedSunday(date)) { toast(`${fmt(date)} has unsaved edits on the Sundays tab. Save or discard them there first, then place ${firstLast(c.name)}.`); return false; }
+  if (unsavedSunday(date)) { toast(`${fmt(date)} has unsaved edits on the Sundays tab. Save or discard them there first, then place ${shownName(c.name)}.`); return false; }
   const s = JSON.parse(JSON.stringify(state.sundays[date] || blankSunday(date)));
   if (DATA.meetings[date]) { toast("That Sunday is already in the agenda history"); return false; }
-  if (holdState(c.name)) { toast(`${firstLast(c.name)} is on the do-not-ask list until ${fmt(holdState(c.name).until)}`); return false; }
+  if (holdState(c.name)) { toast(`${shownName(c.name)} is on the do-not-ask list until ${fmt(holdState(c.name).until)}`); return false; }
   const r = placeIntoSlots(s.slots, c.name, c.kind, topic, opts && opts.addAnyway ? "add" : "warn");
   if (!r.ok) {
-    if (r.reason === "already") { toast(`${c.name} is already on ${fmtShort(date)}`); return false; }
+    if (r.reason === "already") { toast(`${shownName(c.name)} is already on ${fmtShort(date)}`); return false; }
     return {full: r.reason === "prayersFull" ? "prayer" : "talk"};
   }
   s.slots = r.slots; s.owner = ownerOf(date);
   if (await write(db => db.collection("sundays").doc(date).set(s))) {
-    await write(db => db.collection("considers").doc(c.id).delete(), `${c.name} placed on ${fmt(date)}`);
+    await write(db => db.collection("considers").doc(c.id).delete(), `${shownName(c.name)} placed on ${fmt(date)}`);
     return true;
   }
   return false;
@@ -1321,7 +1368,7 @@ async function placeMany(names, kind, date, topic){
     if (r.ok) { slots = r.slots; placed.push(name); }
     else skipped.push({name, why: SKIP_WHY[r.reason](date), full: r.reason === "talksFull"});
   }
-  const skipText = skipped.length ? ` · Skipped: ${skipped.map(x => `${firstLast(x.name)} (${x.why})`).join(", ")}${skipped.some(x => x.full) ? ". Add speaking slots on the Sunday, or use + on a Pray About card." : ""}` : "";
+  const skipText = skipped.length ? ` · Skipped: ${skipped.map(x => `${shownName(x.name)} (${x.why})`).join(", ")}${skipped.some(x => x.full) ? ". Add speaking slots on the Sunday, or use + on a Pray About card." : ""}` : "";
   if (!placed.length) { toast(`Nobody was placed on ${fmtShort(date)}${skipText}`); return; }
   s.slots = slots; s.owner = ownerOf(date);
   if (!(await write(db => db.collection("sundays").doc(date).set(s), `${placed.length} penciled in on ${fmtShort(date)}${skipText}`))) return;
@@ -1414,7 +1461,7 @@ function renderTopics(){
       <button class="thead" type="button" data-topic="${esc(key)}" aria-expanded="${isOpen}"><span class="ttopic">${esc(t.topic)}</span>${q ? match(t.sc) : ""}${up ? '<span class="chip s-plan">upcoming</span>' : ""}<span class="tdate">${fmt(t.date)}</span></button>
       ${isOpen ? `<div class="tbody">
         <div class="tline"><span class="dim">When</span><span>${dateBtn(t.date)} <span class="dim">· ${ago(t.date)}${conductorOf(t.date) ? ` · conducting ${esc(conductorOf(t.date))}` : ""}</span></span></div>
-        <div class="tline"><span class="dim">${t.people.length > 1 ? "Speakers" : "Speaker"}</span><span>${t.people.map(p => p.name ? esc(firstLast(p.name)) : '<span class="dim">open</span>').join(", ")}</span></div>
+        <div class="tline"><span class="dim">${t.people.length > 1 ? "Speakers" : "Speaker"}</span><span>${t.people.map(p => p.name ? esc(shownName(p.name)) : '<span class="dim">open</span>').join(", ")}</span></div>
         ${t.people.some(p => p.refs.length) ? `<div class="tline"><span class="dim">References</span><span>${t.people.flatMap(p => p.refs).map(refLink).join("<br>")}</span></div>` : ""}
         ${similar.length ? `<div class="tline"><span class="dim">Similar</span><span>${similar.map(o => `${esc(o.topic)} <span class="dim">· ${fmtShort(o.date)}</span>`).join("<br>")}</span></div>` : ""}
       </div>` : ""}
@@ -1484,7 +1531,7 @@ function refDone(ref){
 function slotRow(date, sl){
   if (isMusic(sl.role)) return musicRow(date, sl);
   const sp = isTalk(sl.role), st = sl.name ? sl.status : "open";
-  const hist = (sl.history||[]).map(h => `${esc(h.name)} declined ${fmtShort(h.at)}${h.reason?` (${esc(h.reason)})`:''}`).join("; ");
+  const hist = (sl.history||[]).map(h => `${esc(shownName(h.name))} declined ${fmtShort(h.at)}${h.reason?` (${esc(h.reason)})`:''}`).join("; ");
   return `<div class="srow ${sp?'':'prayer'}" data-sid="${sl.id}" data-status="${st}" data-orig="${esc(sl.name)}" data-role="${sl.role}">
     <span class="srole"><span class="grip" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>${sp ? `<select data-srole aria-label="Kind of talk" ${dis()}><option ${sl.role==="Speaker"?'selected':''}>Speaker</option><option ${sl.role==="Youth Speaker"?'selected':''}>Youth Speaker</option></select>` : esc(sl.role)}</span>
     <input type="text" list="peopleList" data-sname value="${esc(sl.name)}" placeholder="Type a name" autocomplete="off" aria-label="${esc(sl.role)}" ${dis()}>
@@ -1520,11 +1567,11 @@ function rowSummary(r){
   const role = v("[data-srole]") || v("[data-mrole]") || r.dataset.role;
   let main = "", extra = "", chip = "";
   if (r.dataset.music) { main = role === "Musical Number" ? [v("[data-mperf]"), v("[data-mtitle]") && `“${v("[data-mtitle]")}”`].filter(Boolean).join(" · ") : [v("[data-mnum]") && "#" + v("[data-mnum]"), v("[data-mtitle]")].filter(Boolean).join(" "); }
-  else { const n = v("[data-sname]"); main = n ? firstLast(n) : ""; extra = v("[data-stopic]"); const c = r.querySelector(".chip"); chip = n && c ? c.outerHTML : ""; }
+  else { const n = v("[data-sname]"); main = shownName(n); extra = v("[data-stopic]"); const c = r.querySelector(".chip"); chip = n && c ? c.outerHTML : ""; }
   return `<span class="grip" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span><span class="ssrole">${esc(role)}</span><span class="ssmain">${main ? esc(main) : '<span class="dim">Tap to add</span>'}${extra ? `<span class="dim"> · ${esc(extra)}</span>` : ""}</span>${chip}<span class="ssgo" aria-hidden="true">›</span>`;
 }
 function fillSummaries(root){ for (const r of root.querySelectorAll(".srow:not(.fixedrow)")) { let s = r.querySelector(":scope > .ssum"); if (!s) { r.insertAdjacentHTML("afterbegin", `<button type="button" class="ssum" data-ssum></button>`); s = r.querySelector(":scope > .ssum"); } s.innerHTML = rowSummary(r); } }
-function nearHtml(topic, id, date){ const n = topic ? nearTopic(topic, id, date) : null; return n ? `<span class="warnline">Close to “${esc(n.topic)}” on ${fmt(n.date)}${n.name?` (${esc(firstLast(n.name))})`:''}</span>` : ""; }
+function nearHtml(topic, id, date){ const n = topic ? nearTopic(topic, id, date) : null; return n ? `<span class="warnline">Close to “${esc(n.topic)}” on ${fmt(n.date)}${n.name?` (${esc(shownName(n.name))})`:''}</span>` : ""; }
 function renderPlan(){
   const L = $("planList");
   // cards with unsaved edits stay exactly as they are (focus, typing); every other card is rebuilt from the latest data
@@ -1650,7 +1697,7 @@ async function savePlan(date, finalize){
   const s = readCard(date);
   for (const sl of s.slots) if (isPerson(sl.role) && sl.name) {
     if (!personByName(sl.name)) { toast(`“${sl.name}” isn't on the list. Pick from the list or add them on People.`); return; }
-    if (holdState(sl.name)) { toast(`${sl.name} is on the do-not-ask list until ${fmt(holdState(sl.name).until)}`); return; }
+    if (holdState(sl.name)) { toast(`${shownName(sl.name)} is on the do-not-ask list until ${fmt(holdState(sl.name).until)}`); return; }
   }
   const names = s.slots.filter(sl => isPerson(sl.role) && sl.name).map(sl => sl.name);
   if (new Set(names).size !== names.length) { toast("Someone is in two slots on this Sunday"); return; }
@@ -1680,7 +1727,7 @@ function callItems(view){
     if (past !== gone) continue;
     if (!matchOwner("calls", sundayOwner(s.date))) continue;
     if (past && ((cp.from && s.date < cp.from) || (cp.to && s.date > cp.to))) continue;
-    const items = s.slots.filter(sl => isPerson(sl.role) && ((sl.name && (sl.status === "calling" || sl.status === "accepted")) || (!sl.name && ((sl.history||[]).length || (sl.past||[]).length))) && callMatches(sl, q));
+    const items = s.slots.filter(sl => isPerson(sl.role) && ((sl.name && (sl.status === "calling" || sl.status === "accepted")) || (!sl.name && ((sl.history||[]).length || (sl.past||[]).length))) && callMatches(sl, q, n => [shownName(n), goesBy(n)]));
     if (items.length) out.push({s, items});
   }
   const dir = past && cp.sort !== "asc" ? -1 : 1;
@@ -1703,8 +1750,8 @@ function renderCallControls(){
 }
 // earlier records under a slot: declines, and whoever was swapped or taken off while the record survives
 function callRecords(sl){
-  const lines = [...(sl.history || []).map(h => ({at:h.at, text:`${firstLast(h.name)} declined ${fmtShort(h.at)}${h.reason ? ` · ${h.reason}` : ""}`})),
-    ...(sl.past || []).map(p => ({at:p.at, text:`${sl.name ? "Swapped out" : "Taken off"}: ${firstLast(p.name)} (was ${(STATUS_LABEL[p.status] || p.status || "open").toLowerCase()})`}))];
+  const lines = [...(sl.history || []).map(h => ({at:h.at, text:`${shownName(h.name)} declined ${fmtShort(h.at)}${h.reason ? ` · ${h.reason}` : ""}`})),
+    ...(sl.past || []).map(p => ({at:p.at, text:`${sl.name ? "Swapped out" : "Taken off"}: ${shownName(p.name)} (was ${(STATUS_LABEL[p.status] || p.status || "open").toLowerCase()})`}))];
   return lines.sort((a, b) => String(a.at).localeCompare(String(b.at))).map(l => `<div class="dim callrec">${esc(l.text)}</div>`).join("");
 }
 function readOnlyCallRow(sl){
@@ -1713,7 +1760,7 @@ function readOnlyCallRow(sl){
   const outcome = sl.status === "accepted" ? `<span class="chip s-acc">Accepted${sl.answeredBy ? ` · ${esc(shortName(sl.answeredBy))}` : ""}</span>`
     : sl.msgAt ? `<span class="chip s-call">Left message ${fmtShort(sl.msgAt)}</span> <span class="dim">Never marked accepted</span>`
     : `<span class="chip s-none">Not marked</span>`;
-  return `<div class="crow ro"><div>${role}<div class="name" style="font-size:15px">${esc(firstLast(sl.name))}</div>${callRecords(sl)}</div><div></div><div class="cact">${outcome}</div></div>`;
+  return `<div class="crow ro"><div>${role}<div class="name" style="font-size:15px">${esc(shownName(sl.name))}</div>${callRecords(sl)}</div><div></div><div class="cact">${outcome}</div></div>`;
 }
 function swapPanel(s, sl, key){
   const onSunday = new Set(s.slots.filter(x => x.name).map(x => x.name));
@@ -1722,7 +1769,7 @@ function swapPanel(s, sl, key){
   const back = (sl.past || []).filter(p => !onSunday.has(p.name));
   const btn = (name, extra, cid) => `<button type="button" class="swapopt" data-swapto="${key}" data-swapname="${esc(name)}" ${cid?`data-swapcid="${cid}"`:''}>${esc(firstLast(name))} <span class="dim">${extra}</span></button>`;
   return `<div class="swappanel">
-    <div class="field"><span>${sl.name ? `Swap ${esc(firstLast(sl.name))} out for…` : "Fill this slot with…"}</span></div>
+    <div class="field"><span>${sl.name ? `Swap ${esc(shownName(sl.name))} out for…` : "Fill this slot with…"}</span></div>
     ${back.length ? `<div class="swapgrp"><span class="dim">Put back</span>${back.map(p => btn(p.name, `· was ${esc((STATUS_LABEL[p.status]||"").toLowerCase())}`)).join("")}</div>` : ""}
     <div class="swapgrp"><span class="dim">From your Pray About</span>${mine.map(c => btn(c.name, `· ${c.kind}${c.kind !== kindOf(sl.role) ? " (different kind)" : ""}`, c.id)).join("") || '<span class="dim">Nobody on your list right now. Add someone from Who\'s Next, or type a name.</span>'}</div>
     <div class="swapgrp"><input type="text" list="peopleList" data-swaptype placeholder="Or type any name" autocomplete="off"><button type="button" class="btn small primary" data-swapto="${key}" data-swapfromtyped>Swap</button><button type="button" class="btn small link" data-swapcancel>Cancel</button></div>
@@ -1732,16 +1779,16 @@ async function doSwap(key, name, cid){
   if (!needMe()) return;
   const [dt, sid] = key.split("|"), s = state.sundays[dt], sl = s && s.slots.find(x => x.id === sid); if (!sl) return;
   if (!personByName(name)) { toast(`“${name}” isn't on the ward list. Pick from the list.`); return; }
-  if (s.slots.some(x => x.name === name)) { toast(`${firstLast(name)} is already on ${fmtShort(dt)}`); return; }
-  if (holdState(name)) { toast(`${firstLast(name)} is on the do-not-ask list until ${fmt(holdState(name).until)}`); return; }
+  if (s.slots.some(x => x.name === name)) { toast(`${shownName(name)} is already on ${fmtShort(dt)}`); return; }
+  if (holdState(name)) { toast(`${shownName(name)} is on the do-not-ask list until ${fmt(holdState(name).until)}`); return; }
   if (document.querySelector(`.pcard.dirty[data-date="${dt}"]`)) { toast(`${fmt(dt)} has unsaved edits on the Sundays tab. Save or discard them first.`); return; }
-  const out = sl.name ? firstLast(sl.name) : ""; let back = null;
+  const out = shownName(sl.name); let back = null;
   const ok = await updateSlot(dt, sid, x => { back = swapPerson(x, name); if (!back || !back.status || back.status === "open" || back.status === "tentative") x.status = "calling"; },
-    out ? `${firstLast(name)} swapped in for ${out} on ${fmtShort(dt)}.` : `${firstLast(name)} added on ${fmtShort(dt)}.`);
+    out ? `${shownName(name)} swapped in for ${out} on ${fmtShort(dt)}.` : `${shownName(name)} added on ${fmtShort(dt)}.`);
   if (!ok) return;
   if (cid && state.considers[cid]) await write(db => db.collection("considers").doc(cid).delete());
   state.swapping = null;
-  toast(back && back.status === "accepted" ? `${firstLast(name)} is back on ${fmtShort(dt)}, still accepted. ${out} is remembered on the slot.` : `${firstLast(name)} ${out ? `swapped in for ${out}` : "added"} on ${fmtShort(dt)}. They're on your call list now; topic and references stayed.`);
+  toast(back && back.status === "accepted" ? `${shownName(name)} is back on ${fmtShort(dt)}, still accepted. ${out} is remembered on the slot.` : `${shownName(name)} ${out ? `swapped in for ${out}` : "added"} on ${fmtShort(dt)}. They're on your call list now; topic and references stayed.`);
   renderCalls();
 }
 function renderCalls(){
@@ -1753,7 +1800,7 @@ function renderCalls(){
   const row = (s, sl) => {
     const key = `${s.date}|${sl.id}`;
     if (!sl.name) { const hs = sl.history || [], ps = sl.past || [], h = hs[hs.length-1], pp = ps[ps.length-1];
-      const why = pp && (!h || pp.at >= h.at) ? `${esc(firstLast(pp.name))} taken off ${fmtShort(pp.at)}` : `${esc(h.name)} declined ${fmtShort(h.at)}${h.reason?` · ${esc(h.reason)}`:''}`;
+      const why = pp && (!h || pp.at >= h.at) ? `${esc(shownName(pp.name))} taken off ${fmtShort(pp.at)}` : `${esc(shownName(h.name))} declined ${fmtShort(h.at)}${h.reason?` · ${esc(h.reason)}`:''}`;
       return `<div class="crow"><div><div class="role ${isPrayer(sl.role)?'p':''}">${esc(sl.role)}</div><div class="name" style="color:var(--bad)">Needs someone</div><div class="dim" style="font-size:12.5px">${why}</div></div><div></div><div class="cact"><button class="btn small" data-swapopen="${key}" ${dis()}>Fill from Pray About…</button><button class="btn small" data-gotoplan="${s.date}">Fill on Sundays tab</button>${isTalk(sl.role)
         ? `<button class="btn small link" data-slotdrop="${key}" title="Delete this empty speaker slot from the Sunday (its topic and references go with it)" ${dis()}>Remove slot</button>`
         : `<button class="btn small link" data-slotdrop="${key}" title="Take this empty prayer off the Calls list. It stays open on the Sundays tab." ${dis()}>Remove from Calls</button>`}</div>${state.swapping === key ? swapPanel(s, sl, key) : ""}</div>`; }
@@ -1771,7 +1818,7 @@ function renderCalls(){
       <label class="field" style="flex:1 1 200px"><span>Note (optional)</span><input type="text" data-dnote2></label>
       <button class="btn small primary" data-declsave="${key}" ${dis()}>Save decline</button><button class="btn small link" data-declcancel>Cancel</button>
       <p class="note" style="flex-basis:100%">“Prefers not to” defers them for ${kindOf(sl.role)==='talk'?'talks':'prayers'} only (about 6 months, longer each time). “Out of town” keeps them out of suggestions until the date you give. Every decline stays on their record.</p></div>` : "";
-    return `<div class="crow"><div><div class="role ${isPrayer(sl.role)?'p':''}">${esc(sl.role)}${sl.topic?` · <span style="color:var(--ink);font-weight:500">${esc(sl.topic)}</span>`:''}</div><div class="name" style="font-size:15px">${esc(firstLast(sl.name))}${p.age!=null?` <span class="dim" style="font-weight:400">· ${p.age}</span>`:''}</div>
+    return `<div class="crow"><div><div class="role ${isPrayer(sl.role)?'p':''}">${esc(sl.role)}${sl.topic?` · <span style="color:var(--ink);font-weight:500">${esc(sl.topic)}</span>`:''}</div><div class="name" style="font-size:15px">${esc(shownName(sl.name))}${p.age!=null?` <span class="dim" style="font-weight:400">· ${p.age}</span>`:''}</div>
       <div class="dim" style="font-size:12.5px">Last talk ${st.lastTalk?dateBtn(st.lastTalk,sl.name):'never'} · last prayer ${st.lastPrayer?dateBtn(st.lastPrayer,sl.name):'never'}</div>
       ${(sl.refs||[]).length ? `<div style="font-size:12.5px">${sl.refs.map(refLink).join(" · ")}</div>` : ''}</div>
       <div>${phone}${p.email?`<div class="dim" style="font-size:12px;overflow-wrap:anywhere">${esc(p.email)}</div>`:''}</div>
@@ -1806,7 +1853,7 @@ function swapPerson(sl, newName){
 }
 function pastLine(date, sl){
   if (date < TODAY || !(sl.past || []).length) return "";
-  return `<div class="shist pastline">Taken off: ${sl.past.map(p => `${esc(firstLast(p.name))} <span class="dim">(${esc((STATUS_LABEL[p.status] || p.status || "").toLowerCase())}${p.followAt ? ", followed up" : ""})</span>`).join(", ")}. Put a name back and their progress comes back with them.</div>`;
+  return `<div class="shist pastline">Taken off: ${sl.past.map(p => `${esc(shownName(p.name))} <span class="dim">(${esc((STATUS_LABEL[p.status] || p.status || "").toLowerCase())}${p.followAt ? ", followed up" : ""})</span>`).join(", ")}. Put a name back and their progress comes back with them.</div>`;
 }
 async function updateSlot(date, sid, fn, okMsg){
   const s = JSON.parse(JSON.stringify(state.sundays[date])); const sl = s.slots.find(x => x.id === sid); if (!sl) return false;
@@ -1827,7 +1874,7 @@ async function declineSlot(date, sid, reason, after, note){
   const okRec = await addLog(name, {action, reason, note, ...(after ? {until: after} : {})}, patch);
   if (!okRec) return;
   await updateSlot(date, sid, x => { x.history = [...(x.history||[]), {name, at:TODAY, by:state.me, reason, note}]; x.name = ""; x.status = "open"; delete x.msgAt; },
-    `${name} declined. The slot on ${fmtShort(date)} is open again.`);
+    `${shownName(name)} declined. The slot on ${fmtShort(date)} is open again.`);
 }
 
 // ---------- To Decide / holds / settings ----------
@@ -1854,10 +1901,10 @@ function renderDecide(){
   const lastStat = name => { const s = C.stats[name] || EMPTY; return `<span class="dim" style="font-size:12.5px">Last talk ${s.lastTalk?fmt(s.lastTalk):'never'} · last prayer ${s.lastPrayer?fmt(s.lastPrayer):'never'}</span>`; };
   const sec = (title, note, cards) => `<section class="dsec"><h2>${title} <span class="dim" style="font:500 13px var(--body)">${cards.length}</span></h2>${note?`<p class="note">${note}</p>`:''}${cards.join("") || '<p class="dim" style="margin:0">Nothing here right now.</p>'}</section>`;
   const html = [];
-  if (holdsDue.length) html.push(sec("Do-not-ask release dates reached", "Check with the Bishop before releasing.", holdsDue.map(h => `<article class="dcard"><h3>${esc(h.name)} <span class="chip s-hold">Release date ${fmt(h.until)}</span></h3>${holdActions(h)}</article>`)));
-  if (state.me) html.push(sec("Needs your agreement", "Someone proposed deferring these people. Agree to move them along, or keep them active.", mine.map(d => `<article class="dcard"><h3>${esc(d.name)} <span class="chip s-warn">${(d.approvals||[]).length} of ${all.length} agreed</span></h3>${lastStat(d.name)}${logHtml(d.log)}${actions(d.name,"agree")}</article>`)));
-  html.push(sec("Back for a fresh look", "Their deferral time is up. Keep them active, add them to Pray About, or defer again (the gap gets longer each time, up to 12 months).", back.map(d => `<article class="dcard"><h3>${esc(d.name)} <span class="chip s-def">Deferred ${d.count} time${d.count>1?'s':''}${d.scope&&d.scope!=='all'?` · ${d.scope}s only`:''}</span></h3>${lastStat(d.name)}${logHtml(d.log)}${actions(d.name,"back")}</article>`)));
-  if (state.me && waiting.length) html.push(sec("Waiting on the others", "", waiting.map(d => `<article class="dcard"><h3>${esc(d.name)} <span class="dim" style="font:500 13px var(--body)">waiting on ${esc(all.filter(n => !(d.approvals||[]).includes(n)).join(", "))}</span></h3>${logHtml(d.log)}</article>`)));
+  if (holdsDue.length) html.push(sec("Do-not-ask release dates reached", "Check with the Bishop before releasing.", holdsDue.map(h => `<article class="dcard"><h3>${esc(shownName(h.name))} <span class="chip s-hold">Release date ${fmt(h.until)}</span></h3>${holdActions(h)}</article>`)));
+  if (state.me) html.push(sec("Needs your agreement", "Someone proposed deferring these people. Agree to move them along, or keep them active.", mine.map(d => `<article class="dcard"><h3>${esc(shownName(d.name))} <span class="chip s-warn">${(d.approvals||[]).length} of ${all.length} agreed</span></h3>${lastStat(d.name)}${logHtml(d.log)}${actions(d.name,"agree")}</article>`)));
+  html.push(sec("Back for a fresh look", "Their deferral time is up. Keep them active, add them to Pray About, or defer again (the gap gets longer each time, up to 12 months).", back.map(d => `<article class="dcard"><h3>${esc(shownName(d.name))} <span class="chip s-def">Deferred ${d.count} time${d.count>1?'s':''}${d.scope&&d.scope!=='all'?` · ${d.scope}s only`:''}</span></h3>${lastStat(d.name)}${logHtml(d.log)}${actions(d.name,"back")}</article>`)));
+  if (state.me && waiting.length) html.push(sec("Waiting on the others", "", waiting.map(d => `<article class="dcard"><h3>${esc(shownName(d.name))} <span class="dim" style="font:500 13px var(--body)">waiting on ${esc(all.filter(n => !(d.approvals||[]).includes(n)).join(", "))}</span></h3>${logHtml(d.log)}</article>`)));
   $("decideList").innerHTML = html.join("");
 }
 function holdActions(h){
@@ -1865,7 +1912,7 @@ function holdActions(h){
 }
 function renderHolds(){
   const list = Object.values(state.holds).sort((a,b) => (a.status === "on" ? 0 : 1) - (b.status === "on" ? 0 : 1) || a.until.localeCompare(b.until));
-  $("holdBody").innerHTML = list.map(h => `<tr><td class="name">${esc(h.name)}</td><td>${fmt(h.until)}</td><td class="dim">${esc(h.addedBy||"")}${h.addedAt?" · "+fmt(h.addedAt):""}</td>
+  $("holdBody").innerHTML = list.map(h => `<tr><td class="name">${esc(shownName(h.name))}</td><td>${fmt(h.until)}</td><td class="dim">${esc(h.addedBy||"")}${h.addedAt?" · "+fmt(h.addedAt):""}</td>
     <td>${h.status !== "on" ? '<span class="chip s-none">Released</span>' : h.until <= TODAY ? '<span class="chip s-bad">Release date reached</span>' : '<span class="chip s-hold">On the list</span>'}</td>
     <td>${h.status === "on" ? holdActions(h) : ''}</td></tr>`).join("") || `<tr><td colspan="5" class="dim">No one is on the list.</td></tr>`;
   $("holdAdd").disabled = !state.canWrite;
@@ -1904,7 +1951,7 @@ function historyFiltered(){
   const q = $("hSearch").value.trim().toLowerCase(), role = $("hRole").value, st = $("hStatus").value;
   return C.res.filter(({r,f}) => {
     if (role && f.role !== role) return false;
-    if (q && !(r.printed.toLowerCase().includes(q) || (f.person||"").toLowerCase().includes(q) || r.date.includes(q))) return false;
+    if (q && !(r.printed.toLowerCase().includes(q) || nameHit(f.person, q) || r.date.includes(q))) return false;
     if (st === "review") return !r.logged && f.how === "auto" && !f.roleFixed && ["Ambiguous","Check","Not in ward list","Surname only – likely","Likely – goes by middle name"].includes(r.status);
     if (st === "unmatched") return r.key && !f.person;
     if (st === "fixed") return f.how !== "auto" || f.roleFixed;
@@ -1923,7 +1970,7 @@ function renderHistory(){
     const note = r.note && r.status !== "Exact" ? `<div class="dim" style="font-size:12px">${esc(r.note)}</div>` : "";
     const canFix = !r.logged && (r.key || state.rowFixes[r.id]);
     html.push(`<tr class="${band?'band':''}"><td style="white-space:nowrap">${dateBtn(r.date)}${cond ? `<div class="conductnote">Conducting: ${esc(cond)}</div>` : ""}</td><td>${roleTxt}</td><td class="printed">${esc(r.printed)}${note}</td>
-      <td class="name ${f.how!=="auto"?'fixed':''}">${f.person?esc(f.person):'<span class="dim">—</span>'}</td><td>${statusChip(r,f)}</td>
+      <td class="name ${f.how!=="auto"?'fixed':''}">${f.person?esc(shownName(f.person)):'<span class="dim">—</span>'}</td><td>${statusChip(r,f)}</td>
       <td class="num">${canFix ? `<button class="btn small" data-edit="${r.id}" ${dis()}>Fix</button>` : r.logged ? '<span class="dim" style="font-size:12px">Sundays tab</span>' : ''}</td></tr>`);
     if (state.editing === r.id) html.push(editorRow(r, f).replace('<tr class="detail">', `<tr class="detail ${band?'band':''}">`));
   }
@@ -1955,12 +2002,12 @@ function reviewDates(x){
 }
 function renderReview(){
   const q = $("rSearch").value.trim().toLowerCase(), st = $("rStatus").value, order = REVIEW_STATUSES;
-  const list = reviewGroups().filter(x => !q || x.key.toLowerCase().includes(q) || (x.counted||"").toLowerCase().includes(q))
+  const list = reviewGroups().filter(x => !q || x.key.toLowerCase().includes(q) || nameHit(x.counted, q))
     .filter(x => st === "open" ? !x.counted : st === "fixed" ? x.fixed : true)
     .sort((a,b) => (a.fixed - b.fixed) || order.indexOf(a.status) - order.indexOf(b.status) || a.key.localeCompare(b.key));
   $("rBody").innerHTML = list.map(x => `<tr><td><div class="name">${esc(x.key)}</div>${x.note?`<div class="dim" style="font-size:12px">${esc(x.note)}</div>`:''}</td>
-    <td>${x.auto?esc(x.auto):'<span class="dim">—</span>'} ${statusChip({status:x.status},{how:"auto"})}</td><td class="num">${x.n}</td><td class="rdates">${reviewDates(x)}</td>
-    <td class="name ${x.fixed?'fixed':''}">${x.counted?esc(x.counted):'<span class="dim">no one</span>'}</td>
+    <td>${x.auto?esc(shownName(x.auto)):'<span class="dim">—</span>'} ${statusChip({status:x.status},{how:"auto"})}</td><td class="num">${x.n}</td><td class="rdates">${reviewDates(x)}</td>
+    <td class="name ${x.fixed?'fixed':''}">${x.counted?esc(shownName(x.counted)):'<span class="dim">no one</span>'}</td>
     <td><form class="editor" data-nform="${esc(x.key)}" style="padding:0"><input type="text" list="peopleList" name="person" value="${x.fixed?esc(state.nameFixes[x.key].person===NONE?NONE_LABEL:state.nameFixes[x.key].person):''}" placeholder="Type a name" style="flex:1 1 160px" autocomplete="off" ${dis()}>
       <button class="btn small primary" type="submit" ${dis()}>Save</button>${x.fixed?`<button class="btn small link" type="button" data-nclear="${esc(x.key)}" ${dis()}>Undo</button>`:''}</form></td></tr>`).join("") || `<tr><td colspan="6" class="dim">Nothing here.</td></tr>`;
 }
@@ -1968,12 +2015,12 @@ function renderMeetings(){
   const q = $("mSearch").value.trim().toLowerCase(), by = {};
   for (const {r,f} of C.res) (by[r.date] ||= []).push({r,f});
   const dates = Object.keys(by).sort().reverse();
-  const nm = ({r,f,vac,was}) => { if (vac) return `<span class="dim">Unknown</span> <s class="dim">${esc(firstLast(was))}</s>`; const rf = state.rowFixes[r.id]; if (rf && rf.vacant) return `<span class="dim">Unknown</span> <s class="dim">${esc(firstLast(rf.was || r.printed || ""))}</s>`;
-    return f.person ? `<span${f.how!=="auto"?' class="fixed"':''}>${esc(f.person)}</span>` : `<span class="dim">${esc(r.printed)}</span>`; };
+  const nm = ({r,f,vac,was}) => { if (vac) return `<span class="dim">Unknown</span> <s class="dim">${esc(shownName(was))}</s>`; const rf = state.rowFixes[r.id]; if (rf && rf.vacant) return `<span class="dim">Unknown</span> <s class="dim">${esc(shownName(rf.was || r.printed || ""))}</s>`;
+    return f.person ? `<span${f.how!=="auto"?' class="fixed"':''}>${esc(shownName(f.person))}</span>` : `<span class="dim">${esc(r.printed)}</span>`; };
   $("mList").innerHTML = dates.map(d => {
     const items = (by[d]||[]).filter(x => !x.f.ignored);
     const [type, file, note] = DATA.meetings[d] || [(state.sundays[d]||{}).type || "Regular", "Logged on Sundays tab", ""];
-    const text = (d + " " + items.map(x => x.r.printed + " " + x.f.person).join(" ")).toLowerCase();
+    const text = (d + " " + items.map(x => [x.r.printed, x.f.person, shownName(x.f.person), firstLast(x.f.person || "")].join(" ")).join(" ")).toLowerCase();
     if (q && !text.includes(q)) return "";
     if (!DATA.meetings[d] && state.sundays[d]) for (const sl of state.sundays[d].slots) if (isPerson(sl.role) && !sl.name && sl.was) items.push({vac:true, was:sl.was, f:{role:sl.role}});
     const pick = role => items.filter(x => x.f.role === role), talks = items.filter(x => isTalk(x.f.role));
@@ -2006,7 +2053,7 @@ function meetEditor(d, items){
       <span class="dim">${esc(m.role)}</span>
       <input type="text" list="peopleList" data-mname value="${esc(m.name)}" placeholder="${m.vacant ? "Left blank (unknown)" : m.name ? "" : esc(m.printed ? m.printed + " (not matched)" : "Type a name")}" autocomplete="off" aria-label="${esc(m.role)}">
       <span class="medbtns"><button class="btn small" type="button" data-mblank title="They didn't give it and you don't know who did">Blank</button>${m.fixed ? `<button class="btn small link" type="button" data-mundo title="Put back what was on the program">Undo</button>` : ""}</span>
-      ${m.vacant && m.was ? `<span class="medwas dim">Was ${esc(firstLast(m.was))}</span>` : m.fixed && m.was ? `<span class="medwas dim">Program had ${esc(firstLast(m.was))}</span>` : ""}
+      ${m.vacant && m.was ? `<span class="medwas dim">Was ${esc(shownName(m.was))}</span>` : m.fixed && m.was ? `<span class="medwas dim">Program had ${esc(shownName(m.was))}</span>` : ""}
     </div>`;
   return `<p class="note" style="margin:2px 0 4px">Type who actually gave it, or tap <b>Blank</b> if they didn't come and you don't know who filled in. Their records update when you save.</p>
     ${rows.map(row).join("") || '<p class="dim">No prayers or talks on this Sunday.</p>'}
@@ -2045,7 +2092,7 @@ async function saveMeetChanges(d, card){
   if (ok) { toast(rfWrites.length || s ? `Saved changes to ${fmt(d)}` : "Nothing changed"); state.mEdit = null; renderAll(); }
 }
 function renderPeople(){
-  const row = p => { const s = C.stats[p.name] || {}; return `<td class="name">${isMarked(p.name)?'<span style="color:var(--mark)">★</span> ':''}${esc(p.name)}</td><td class="num">${p.age ?? ""}</td><td>${p.phone?phoneLink(p.phone)+(p.phoneVia?' <span class="dim" style="font-size:12px">(household)</span>':''):'<span class="dim">—</span>'}</td><td class="num">${s.talks||'–'}</td><td class="num">${s.prayers||'–'}</td>`; };
+  const row = p => { const s = C.stats[p.name] || {}; return `<td class="name">${isMarked(p.name)?'<span style="color:var(--mark)">★</span> ':''}${esc(shownName(p.name))}${shownName(p.name) !== p.name ? `<div class="dim fullname">${esc(p.name)}</div>` : ""}</td><td class="num">${p.age ?? ""}</td><td>${p.phone?phoneLink(p.phone)+(p.phoneVia?' <span class="dim" style="font-size:12px">(household)</span>':''):'<span class="dim">—</span>'}</td><td class="num">${s.talks||'–'}</td><td class="num">${s.prayers||'–'}</td>`; };
   const added = allPeople().filter(p => p.added);
   $("addedBody").innerHTML = added.map(p => `<tr>${row(p)}<td class="num"><button class="btn small" data-remove="${esc(p.docId)}" ${dis()}>Remove</button></td></tr>`).join("") || `<tr><td colspan="6" class="dim">No one added yet.</td></tr>`;
   $("wardBody").innerHTML = ward.map(p => `<tr>${row(p)}</tr>`).join("");
@@ -2061,7 +2108,7 @@ function personFromInput(v){
 }
 // ---------- undo / redo (last 5 actions on this device) ----------
 const UNDO_MAX = 5;
-const COLL_WORD = {sundays: id => `Sunday ${fmtShort(id)}`, considers: () => "Pray About", deferrals: (id, v) => `${(v && v.name) || "a person"}'s record`, marks: () => "a flag", goesBy: () => "a goes-by name",
+const COLL_WORD = {sundays: id => `Sunday ${fmtShort(id)}`, considers: () => "Pray About", deferrals: (id, v) => `${shownName(v && v.name) || "a person"}'s record`, marks: () => "a flag", goesBy: () => "a goes-by name",
   settings: () => "settings", rowFixes: () => "a history fix", nameFixes: () => "a name fix", people: () => "added people", holds: () => "Do Not Ask"};
 function describeGroup(g){ const w = [...new Set(g.changes.map(c => (COLL_WORD[c.n] || (() => c.n))(c.id, c.after || c.before)))]; return w.slice(0, 3).join(", ") + (w.length > 3 ? "…" : ""); }
 function groupLabel(g){ const d = describeGroup(g), m = (g.msg || "").replace(/\s*Undo \(↶\).*$/, "").replace(/\.$/, ""); return m ? (m.length < 14 ? `${m} (${d})` : m) : `Change to ${d}`; }
@@ -2105,7 +2152,7 @@ async function saveRow(r, person, role, scope){
   if (role) rf.role = role; else delete rf.role;
   if (scope === "name" && r.key){
     delete rf.person;
-    if (person) await write(db => db.collection("nameFixes").doc(hash(r.key)).set({key:r.key, person}), `Every “${r.key}” now counts as ${person===NONE?"no one":person}`);
+    if (person) await write(db => db.collection("nameFixes").doc(hash(r.key)).set({key:r.key, person}), `Every “${r.key}” now counts as ${person===NONE?"no one":shownName(person)}`);
     else await write(db => db.collection("nameFixes").doc(hash(r.key)).delete(), "Name fix removed");
   } else { if (person) rf.person = person; else delete rf.person; }
   const ref = d => d.collection("rowFixes").doc(r.id);
@@ -2208,7 +2255,7 @@ document.addEventListener("click", async e => {
   if (t.hasAttribute("data-mref")) { t.closest(".srow").classList.toggle("showrefs"); return; }
   if (d.program) { openProgram(d.program, d.who); return; }
   if (t.hasAttribute("data-closeprog")) { closeProgram(); return; }
-  if (d.phone !== undefined && t.classList.contains("phonebtn")) { const who = t.closest("[data-person]")?.dataset.person || t.closest(".contact")?.querySelector(".name")?.textContent || (t.closest("#dueBody,#personModal") ? state.open : "") || ""; openPhoneSheet(d.phone, who ? firstLast(who) : ""); return; }
+  if (d.phone !== undefined && t.classList.contains("phonebtn")) { const contact = t.closest(".contact")?.querySelector(".name")?.textContent, who = t.closest("[data-person]")?.dataset.person || (t.closest("#dueBody,#personModal") ? state.open : ""); openPhoneSheet(d.phone, contact || shownName(who)); return; }
   if (d.psopen && !t.closest("#psheet")) { tryOpenApp(d.psopen, d.ph); return; }
   if (d.excopen !== undefined) { state.excOpen = !state.excOpen; renderRotExc(true); return; }
   if (d.closeperson !== undefined) { closePersonModal(); return; }
@@ -2231,14 +2278,14 @@ document.addEventListener("click", async e => {
     t.disabled = false; state.selected.clear(); $("bulkNote").value = ""; toast(`${ok} ${ok===1?'person':'people'} deferred${bishopric().length>1?'. The others will see them on To Decide.':''}`); renderDue(); return; }
   if (d.consider1) { if (!needMe()) return; const n = d.consider1, box = t.closest(".dact");
     const r = await addConsider(n, box.querySelector("[data-pkind]").value, box.querySelector("[data-pwhen]").value, box.querySelector("[data-ptopic]").value.trim());
-    toast(r === "dup" ? `${n} is already on your Pray About list` : r ? `${n} added to Pray About` : "");
+    toast(r === "dup" ? `${shownName(n)} is already on your Pray About list` : r ? `${shownName(n)} added to Pray About` : "");
     if (r && r !== "dup" && state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } }  // done with them: close the details
     return; }
   if (d.praydef) { if (!needMe()) return; const n = d.praydef, r = await addConsider(n, "deferral", defaultWhen(), "");
-    toast(r === "dup" ? `${firstLast(n)}'s deferral is already on your Pray About list` : r ? `${firstLast(n)} added to Pray About, for their deferral` : "");
+    toast(r === "dup" ? `${shownName(n)}'s deferral is already on your Pray About list` : r ? `${shownName(n)} added to Pray About, for their deferral` : "");
     if (r && r !== "dup" && state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } } return; }
   if (d.defer1) { if (!needMe()) return; const n = d.defer1, box = t.closest(".dact");
-    if (await proposeDefer(n, box.querySelector("[data-dreason]").value, box.querySelector("[data-dnote]").value.trim())) { toast(`${n} deferred`);
+    if (await proposeDefer(n, box.querySelector("[data-dreason]").value, box.querySelector("[data-dnote]").value.trim())) { toast(`${shownName(n)} deferred`);
       if (state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } } } return; }
   if (d.agree) { if (!needMe()) return; const ok = await agreeDefer(d.agree, t.closest(".dact").querySelector("[data-anote]").value.trim());
     if (ok && state.open === d.agree) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } } return; }
@@ -2247,12 +2294,12 @@ document.addEventListener("click", async e => {
   if (d.bringback) { if (!needMe()) return; await keepActive(d.bringback, "", "Brought back early"); return; }
   if (d.plannow) { if (!needMe()) return; const n = d.plannow; if (await keepActive(n, "", "Kept active to pray about")) { await addConsider(n, "talk", defaultWhen(), ""); openTab("pray"); } return; }
   if (d.hrelease) { const n = d.hrelease, h = state.holds[n]; if (!needMe()) return;
-    await write(db => db.collection("holds").doc(hash(n)).set({...h, status:"released", log:[...(h.log||[]), {at:TODAY, by:state.me, action:"Released"}]}), `${n} released`); return; }
+    await write(db => db.collection("holds").doc(hash(n)).set({...h, status:"released", log:[...(h.log||[]), {at:TODAY, by:state.me, action:"Released"}]}), `${shownName(n)} released`); return; }
   if (d.extend) { const n = d.extend, h = state.holds[n], v = t.closest(".dact").querySelector("[data-extdate]").value; if (!needMe()) return;
     if (!v || v <= TODAY) { toast("Pick a new release date in the future"); return; }
-    await write(db => db.collection("holds").doc(hash(n)).set({...h, until:v, log:[...(h.log||[]), {at:TODAY, by:state.me, action:"Extended", until:v}]}), `${n} extended to ${fmt(v)}`); return; }
+    await write(db => db.collection("holds").doc(hash(n)).set({...h, until:v, log:[...(h.log||[]), {at:TODAY, by:state.me, action:"Extended", until:v}]}), `${shownName(n)} extended to ${fmt(v)}`); return; }
   if (d.mark !== undefined) { if (!needMe()) return; const n = d.mark, on = isMarked(n), id = (on && (state.markIds||{})[state.me + "|" + n]) || hash(state.me + "|" + n);
-    await write(db => on ? db.collection("marks").doc(id).delete() : db.collection("marks").doc(id).set({name:n, by:state.me}), on ? `Flag removed from ${n}` : `${n} flagged`); return; }
+    await write(db => on ? db.collection("marks").doc(id).delete() : db.collection("marks").doc(id).set({name:n, by:state.me}), on ? `Flag removed from ${shownName(n)}` : `${shownName(n)} flagged`); return; }
   // pray about
   if (d.place) { if (!needMe()) return; const c = state.considers[d.place], card = t.closest("[data-cid]"), date = card.querySelector("[data-placedate]").value;
     const r = await placeConsider(c, date, card.querySelector("[data-ctopic]").value.trim());
@@ -2305,7 +2352,7 @@ document.addEventListener("click", async e => {
     for (const c of mine) if (await write(db => db.collection("considers").doc(c.id).delete())) { n++; addLog(c.name, {action:`Considered for a ${c.kind}, released`}); }
     t.disabled = false; toast(n === mine.length ? `Released all ${n}. Your list is fresh.` : `Released ${n} of ${mine.length}. Try again for the rest.`); renderPray(); return; }
   if (d.release) { if (!needMe()) return; const c = state.considers[d.release];
-    if (await write(db => db.collection("considers").doc(c.id).delete(), `${c.name} released`)) addLog(c.name, {action:`Considered for a ${c.kind}, released`}); return; }
+    if (await write(db => db.collection("considers").doc(c.id).delete(), `${shownName(c.name)} released`)) addLog(c.name, {action:`Considered for a ${c.kind}, released`}); return; }
   if (d.csave) { const c = state.considers[d.csave], card = t.closest("[data-cid]"), [k, v] = card.querySelector("[data-cwhen]").value.split(":");
     await write(db => db.collection("considers").doc(c.id).set({...c, topic: card.querySelector("[data-ctopic]").value.trim(), target: k === "d" ? v : "", month: k === "d" ? ymOf(v) : v}), "Saved"); return; }
   // sundays
@@ -2346,7 +2393,7 @@ document.addEventListener("click", async e => {
   if (d.gbyedit !== undefined) { const row = t.closest(".srow"), name = row.querySelector("[data-sname]").value.trim(), g = row.querySelector("[data-gby]"); g.innerHTML = gbyForm(name); g.querySelector("input").focus(); return; }
   if (d.gbycancel !== undefined) { const row = t.closest(".srow"); row.querySelector("[data-gby]").innerHTML = gbyHtml(row.querySelector("[data-sname]").value.trim()); return; }
   if (d.gbysave !== undefined) { const row = t.closest(".srow"), name = row.querySelector("[data-sname]").value.trim(), g = row.querySelector("[data-gby]");
-    if (await saveGoesBy(name, g.querySelector("input").value)) { const v = g.querySelector("input").value.trim(); state.goesBy[name] = v && v.toLowerCase() !== firstLast(name).split(" ")[0].toLowerCase() ? {name, goesBy:v} : undefined; for (const r of document.querySelectorAll(".srow[data-sid]")) { const i = r.querySelector("[data-sname]"), gg = r.querySelector("[data-gby]"); if (i && gg && i.value.trim() === name) gg.innerHTML = gbyHtml(name); } }
+    if (await saveGoesBy(name, g.querySelector("input").value)) { const v = g.querySelector("input").value.trim(); state.goesBy[name] = v && v.toLowerCase() !== firstLast(name).split(" ")[0].toLowerCase() ? {name, goesBy:v} : undefined; rebuildNames(); fillSummaries($("planList")); for (const r of document.querySelectorAll(".srow[data-sid]")) { const i = r.querySelector("[data-sname]"), gg = r.querySelector("[data-gby]"); if (i && gg && i.value.trim() === name) gg.innerHTML = gbyHtml(name); } }
     return; }
   if (d.medit) { state.mEdit = d.medit; renderMeetings(); const c = t.closest(".mcard") || document.querySelector(".mcard.editing"); const i = document.querySelector(".mcard.editing [data-mname]"); if (i) i.focus(); return; }
   if (d.mcancel !== undefined) { state.mEdit = null; renderMeetings(); return; }
@@ -2368,13 +2415,13 @@ document.addEventListener("click", async e => {
     const c = document.querySelector(`.fucard[data-fdate="${d.gofollow}"]`); if (c) c.scrollIntoView({block:"start"}); return; }
   if (d.slotremove) { e.preventDefault(); if (refuseLocked(d.slotremove, t)) return; if (!needMe()) return; const [dt, sid] = d.slotremove.split("|"), sl = (state.sundays[dt]||{slots:[]}).slots.find(x => x.id === sid); if (!sl || !sl.name) return;
     if (document.querySelector(`.pcard.dirty[data-date="${dt}"]`)) { toast(`${fmt(dt)} has unsaved edits on the Sundays tab. Save or discard them first.`); return; }
-    const who = firstLast(sl.name);
+    const who = shownName(sl.name);
     if (await updateSlot(dt, sid, x => { swapPerson(x, ""); x.status = "open"; },
       `${who} taken off ${fmtShort(dt)}${isTalk(sl.role) && (sl.topic || (sl.refs||[]).length) ? ". The topic and references are still there for whoever you put in next" : ""}. Undo (↶) brings them back.`)) {
       if (state.fu.date === dt) state.fu.sel.delete(sid); }
     return; }
   if (d.fuacc) { e.preventDefault(); if (!needMe()) return; const [dt, sid] = d.fuacc.split("|"), sl = state.sundays[dt].slots.find(x => x.id === sid);
-    if (await updateSlot(dt, sid, x => { x.status = "accepted"; x.answeredBy = state.me; x.answeredAt = TODAY; }, `${firstLast(sl.name)} accepted`)) addLog(sl.name, {action:`Accepted ${kindOf(sl.role)==='talk'?'a talk':'a prayer'} for ${fmtShort(dt)}`}); return; }
+    if (await updateSlot(dt, sid, x => { x.status = "accepted"; x.answeredBy = state.me; x.answeredAt = TODAY; }, `${shownName(sl.name)} accepted`)) addLog(sl.name, {action:`Accepted ${kindOf(sl.role)==='talk'?'a talk':'a prayer'} for ${fmtShort(dt)}`}); return; }
   if (d.fuclose) { if (!needMe()) return; const date = d.fuclose;
     if (!t.dataset.armed) { t.dataset.armed = "1"; t.classList.add("danger"); t.textContent = "Tap again to close out"; clearTimeout(t._t); t._t = setTimeout(() => { delete t.dataset.armed; t.classList.remove("danger"); t.textContent = "Close out"; }, 4000); return; }
     const s = JSON.parse(JSON.stringify(state.sundays[date])); s.fuClosed = {by: state.me, at: TODAY};
@@ -2408,7 +2455,7 @@ document.addEventListener("click", async e => {
   if (d.gotoplan) { if (t.closest("#overlay")) { state.monthView = null; closeProgram(); } state.owners.plan = "*"; renderOwnerSelects(); openTab("plan"); renderPlan(); document.querySelector(`.pcard[data-date="${d.gotoplan}"]`)?.scrollIntoView({block:"start"}); return; }
   if (d.callmsg) { if (refuseLocked(d.callmsg, t)) return; if (!needMe()) return; const [dt, sid] = d.callmsg.split("|"); await updateSlot(dt, sid, sl => { sl.msgAt = TODAY; }, "Noted: left a message"); return; }
   if (d.callacc) { if (refuseLocked(d.callacc, t)) return; if (!needMe()) return; const [dt, sid] = d.callacc.split("|"), sl = state.sundays[dt].slots.find(x => x.id === sid);
-    if (await updateSlot(dt, sid, x => { x.status = "accepted"; x.answeredBy = state.me; x.answeredAt = TODAY; }, `${sl.name} accepted`)) addLog(sl.name, {action:`Accepted ${kindOf(sl.role)==='talk'?'a talk':'a prayer'} for ${fmtShort(dt)}`}); return; }
+    if (await updateSlot(dt, sid, x => { x.status = "accepted"; x.answeredBy = state.me; x.answeredAt = TODAY; }, `${shownName(sl.name)} accepted`)) addLog(sl.name, {action:`Accepted ${kindOf(sl.role)==='talk'?'a talk':'a prayer'} for ${fmtShort(dt)}`}); return; }
   if (d.callundo) { if (refuseLocked(d.callundo, t)) return; const [dt, sid] = d.callundo.split("|"); await updateSlot(dt, sid, x => { x.status = "calling"; delete x.answeredBy; delete x.answeredAt; }, "Back to not answered"); return; }
   if (d.slotdrop) { if (refuseLocked(d.slotdrop, t)) return; if (!needMe()) return; const [dt, sid] = d.slotdrop.split("|"), s = state.sundays[dt], sl = s && s.slots.find(x => x.id === sid); if (!sl || sl.name) return;
     if (document.querySelector(`.pcard.dirty[data-date="${dt}"]`)) { toast(`${fmt(dt)} has unsaved edits on the Sundays tab. Save or discard them first.`); return; }
@@ -2508,13 +2555,13 @@ document.addEventListener("submit", async e => {
     const key = f.dataset.nform, person = personFromInput(f.person.value);
     if (person === null) { toast("Pick a name from the list, or add them on People"); return; }
     if (!person) { await write(db => db.collection("nameFixes").doc(hash(key)).delete(), "Name fix removed"); return; }
-    await write(db => db.collection("nameFixes").doc(hash(key)).set({key, person}), `Saved: ${key} → ${person===NONE?"no one":person}`); return;
+    await write(db => db.collection("nameFixes").doc(hash(key)).set({key, person}), `Saved: ${key} → ${person===NONE?"no one":shownName(person)}`); return;
   }
   if (f.id === "addForm"){
     const name = $("addName").value.trim().replace(/\s+/g," "), age = $("addAge").value === "" ? null : +$("addAge").value, phone = $("addPhone").value.trim();
     if (!name) return;
-    if (allPeople().some(p => p.name.toLowerCase() === name.toLowerCase())) { toast(`${name} is already on the list`); return; }
-    if (await write(db => db.collection("people").doc(hash(name)).set({name, age, phone}), `Added ${name}`)) { $("addName").value = ""; $("addAge").value = ""; $("addPhone").value = ""; }
+    if (allPeople().some(p => p.name.toLowerCase() === name.toLowerCase())) { toast(`${shownName(name)} is already on the list`); return; }
+    if (await write(db => db.collection("people").doc(hash(name)).set({name, age, phone}), `Added ${shownName(name)}`)) { $("addName").value = ""; $("addAge").value = ""; $("addPhone").value = ""; }
     return;
   }
   if (f.id === "holdForm") { if (!needMe()) return;
@@ -2522,7 +2569,7 @@ document.addEventListener("submit", async e => {
     if (!personByName(name)) { toast("Pick a name from the list"); return; }
     if (!until || until <= TODAY) { toast("Pick a release date in the future"); return; }
     const prev = state.holds[name];
-    if (await write(db => db.collection("holds").doc(hash(name)).set({name, until, status:"on", addedBy:state.me, addedAt:TODAY, log:[...((prev&&prev.log)||[]), {at:TODAY, by:state.me, action:"Added", until}]}), `${name} added until ${fmt(until)}`)) { $("holdName").value = ""; $("holdUntil").value = ""; }
+    if (await write(db => db.collection("holds").doc(hash(name)).set({name, until, status:"on", addedBy:state.me, addedAt:TODAY, log:[...((prev&&prev.log)||[]), {at:TODAY, by:state.me, action:"Added", until}]}), `${shownName(name)} added until ${fmt(until)}`)) { $("holdName").value = ""; $("holdUntil").value = ""; }
     return;
   }
   if (f.id === "bishForm") {

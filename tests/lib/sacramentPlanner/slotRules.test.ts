@@ -289,6 +289,12 @@ describe("callMatches (D11)", () => {
     expect(rules.callMatches(slot, "Grace Okafor")).toBe(true);
   });
 
+  it("also searches whatever names it is handed, for everyone in the slot (ITER-065)", () => {
+    const also = (name: string) => (name === "Brooks, Laura" ? ["Lolly Brooks"] : []);
+    expect(rules.callMatches(slot, "lolly", also)).toBe(true);
+    expect(rules.callMatches(slot, "lolly")).toBe(false);
+  });
+
   it("does not match a topic or a reason", () => {
     expect(rules.callMatches({ ...slot, topic: "Gratitude" }, "gratitude")).toBe(false);
     expect(rules.callMatches(slot, "prefers")).toBe(false);
