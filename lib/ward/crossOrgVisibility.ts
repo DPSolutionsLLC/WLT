@@ -117,7 +117,7 @@ export async function writeCrossOrgVisibility(
       settings: {
         ...existing,
         [SETTINGS_KEY]: isEnabled,
-      } as unknown as Json,
+      } as unknown as NonNullable<Json>,
     })
     .eq("id", wardId)
     .select("settings")

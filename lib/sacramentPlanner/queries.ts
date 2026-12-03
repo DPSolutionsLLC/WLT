@@ -62,7 +62,7 @@ export async function upsertPlannerDocument(
       layer: key.layer,
       collection: key.collection,
       document_id: key.documentId,
-      data: key.data as Json,
+      data: key.data as NonNullable<Json>,
       updated_by: key.userId,
       updated_at: new Date().toISOString(),
     },

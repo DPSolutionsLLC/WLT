@@ -555,7 +555,7 @@ async function updateWardASettings(
 
   const { error } = await fixtures.service
     .from("wards")
-    .update({ settings: { ...existing, ...changes } as Json })
+    .update({ settings: { ...existing, ...changes } as NonNullable<Json> })
     .eq("id", fixtures.wardAId);
 
   if (error) {

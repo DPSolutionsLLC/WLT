@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
+import type { GeneralLinkData } from "@/app/(app)/zoom/GeneralLinkSection";
 import { InviteesPanel } from "@/app/(app)/zoom/InviteesPanel";
 import { LinkPoolPanel } from "@/app/(app)/zoom/LinkPoolPanel";
 import { RegistrationsPanel, type RegistrationsPanelProps } from "@/app/(app)/zoom/RegistrationsPanel";
@@ -12,7 +13,7 @@ import type { PoolSummary } from "@/lib/zoom/joinLinkPool";
 import type { RemoteLinkRow } from "@/lib/zoom/remoteLinkRow";
 import { pendingCount } from "@/lib/zoom/registrationRow";
 import type { RemoteLinkOwnState } from "@/lib/zoom/remoteLinks";
-import type { ZoomTab } from "@/lib/zoom/zoomView";
+import { toggleZoomSection, type ZoomSection, type ZoomTab, type ZoomView } from "@/lib/zoom/zoomView";
 import type { SessionUser } from "@/types/domain";
 
 // The Zoom page's tabs (ITER-051, ITER-053, ITER-052, module-map §6.5). The page decides which tabs a reader
@@ -27,16 +28,16 @@ const TAB_LABELS: Record<ZoomTab, string> = {
   links: "Remote links",
 };
 
-async function saveTab(tab: ZoomTab): Promise<void> {
+async function saveView(view: ZoomView): Promise<void> {
   const response = await fetch("/api/session/page-view", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ page: "zoom", view: { tab } }),
+    body: JSON.stringify({ page: "zoom", view }),
   });
 
   if (response.ok) return;
 
-  let message = "Could not remember which tab you left open.";
+  let message = "Could not remember how you left this page.";
   try {
     const parsed = (await response.json()) as { error?: unknown };
     if (typeof parsed.error === "string") message = parsed.error;
@@ -53,6 +54,8 @@ export type ZoomTabsProps = {
   linkRows: RemoteLinkRow[] | null;
   pool: PoolSummary | null;
   invitees: ZoomInvitee[] | null;
+  // Null unless the reader is the bishopric (canManageInvitees).
+  generalLink: GeneralLinkData | null;
   // Null when the reader cannot see the Sign-ups tab.
   signUps: Omit<RegistrationsPanelProps, "canManage" | "user"> | null;
   canManageInvitees: boolean;
@@ -60,6 +63,7 @@ export type ZoomTabsProps = {
   wardName: string | null;
   visibleTabs: readonly ZoomTab[];
   initialTab: ZoomTab;
+  initialCollapsed: ZoomSection[];
 };
 
 export function ZoomTabs({
@@ -68,16 +72,20 @@ export function ZoomTabs({
   linkRows,
   pool,
   invitees,
+  generalLink,
   signUps,
   canManageInvitees,
   user,
   wardName,
   visibleTabs,
   initialTab,
+  initialCollapsed,
 }: ZoomTabsProps) {
-  const [activeTab, setActiveTab] = useState<ZoomTab>(
-    visibleTabs.includes(initialTab) ? initialTab : "remote",
-  );
+  const [view, setView] = useState<ZoomView>(() => ({
+    tab: visibleTabs.includes(initialTab) ? initialTab : "remote",
+    collapsed: initialCollapsed,
+  }));
+  const activeTab = view.tab;
   const [saveError, setSaveError] = useState<string | undefined>();
   const tabRefs = useRef<Record<ZoomTab, HTMLButtonElement | null>>({
     remote: null,
@@ -105,6 +113,9 @@ export function ZoomTabs({
           canManage={canManageInvitees}
           user={user}
           wardName={wardName}
+          generalLink={generalLink}
+          collapsed={view.collapsed}
+          onToggleSection={toggleSection}
         />
       );
     }
@@ -116,13 +127,21 @@ export function ZoomTabs({
     return remotePanel;
   }
 
+  function remember(next: ZoomView) {
+    setView(next);
+    setSaveError(undefined);
+    saveView(next).catch((error: unknown) => {
+      setSaveError(error instanceof Error ? error.message : "Could not remember how you left this page.");
+    });
+  }
+
   function choose(tab: ZoomTab) {
     if (tab === activeTab) return;
-    setActiveTab(tab);
-    setSaveError(undefined);
-    saveTab(tab).catch((error: unknown) => {
-      setSaveError(error instanceof Error ? error.message : "Could not remember your tab.");
-    });
+    remember({ ...view, tab });
+  }
+
+  function toggleSection(section: ZoomSection) {
+    remember(toggleZoomSection(view, section));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {

@@ -1,16 +1,24 @@
 import { z } from "zod";
 
-// Which Zoom tab a leader last had open, remembered on their account (the user's standing rule:
-// every page reopens as it was left). A reader who cannot see a stored tab gets `remote` — the page
-// decides that through visibleZoomTabs(), not this parse.
+// Which Zoom tab a leader last had open, and which Invitees sections they collapsed, remembered on
+// their account (the user's standing rule: every page reopens as it was left). A reader who cannot
+// see a stored tab gets `remote` — the page decides that through visibleZoomTabs(), not this parse.
 
 export const ZOOM_TABS = ["remote", "invitees", "registrations", "pool", "links"] as const;
 export type ZoomTab = (typeof ZOOM_TABS)[number];
 
-export const zoomViewSchema = z.object({ tab: z.enum(ZOOM_TABS) });
+// The Invitees tab's collapsible sections (decided walking scenario 108). Expanded unless listed, so a
+// view saved before sections could collapse opens with everything showing.
+export const ZOOM_SECTIONS = ["waiting", "given", "general"] as const;
+export type ZoomSection = (typeof ZOOM_SECTIONS)[number];
+
+export const zoomViewSchema = z.object({
+  tab: z.enum(ZOOM_TABS),
+  collapsed: z.array(z.enum(ZOOM_SECTIONS)).max(ZOOM_SECTIONS.length).default([]),
+});
 export type ZoomView = z.infer<typeof zoomViewSchema>;
 
-export const DEFAULT_ZOOM_VIEW: ZoomView = { tab: "remote" };
+export const DEFAULT_ZOOM_VIEW: ZoomView = { tab: "remote", collapsed: [] };
 
 // Falls back rather than throwing: a preference nobody can parse must not take the page down.
 export function parseZoomView(value: unknown): ZoomView {
@@ -35,4 +43,16 @@ export function visibleZoomTabs(reader: {
 
 export function initialZoomTab(stored: ZoomTab, visible: readonly ZoomTab[]): ZoomTab {
   return visible.includes(stored) ? stored : "remote";
+}
+
+// Collapses an open section or opens a collapsed one, keeping the list in ZOOM_SECTIONS order with no
+// repeats so the stored value stays small and stable.
+export function toggleZoomSection(view: ZoomView, section: ZoomSection): ZoomView {
+  const isCollapsed = view.collapsed.includes(section);
+  return {
+    ...view,
+    collapsed: ZOOM_SECTIONS.filter((candidate) =>
+      candidate === section ? !isCollapsed : view.collapsed.includes(candidate),
+    ),
+  };
 }

@@ -294,6 +294,15 @@ export const ZOOM_REGISTRATION_QUESTION_AUDIENCES = ["everyone", "members", "non
 export type ZoomRegistrationQuestionAudience =
   (typeof ZOOM_REGISTRATION_QUESTION_AUDIENCES)[number];
 
+// The ward's general Zoom link (ITER-071, migration 109). Each list mirrors a CHECK on
+// zoom_general_link_shares; the two move together. A method is a send button pressed, not proof
+// that anything was sent (D3).
+export const ZOOM_GENERAL_LINK_SHARE_METHODS = ["text", "share", "email", "qr", "download", "copy"] as const;
+export type ZoomGeneralLinkShareMethod = (typeof ZOOM_GENERAL_LINK_SHARE_METHODS)[number];
+
+export const ZOOM_GENERAL_LINK_RECIPIENT_KINDS = ["nobody", "person", "event"] as const;
+export type ZoomGeneralLinkRecipientKind = (typeof ZOOM_GENERAL_LINK_RECIPIENT_KINDS)[number];
+
 export const ORGANIZATION_TYPES = [
   "bishopric",
   "elders_quorum",

@@ -1842,6 +1842,34 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   this person, or not answered Yes is not asked, its "must answer" does not apply, and an answer sent
   to it anyway is **not stored**. One level deep, parent yes/no — checked in
   `lib/zoom/registrationQuestions.ts` with a sentence, because a CHECK cannot read another row.
+- **THE WARD'S GENERAL ZOOM LINK IS SHARED, NEVER POOLED — DECIDED 2026-12-02 (ITER-071 + ITER-067,
+  migration 109, plans/zoom-general-link-and-event-invites.md).** One **general link** per ward —
+  Zoom's own registration page, made to be passed around — saved, changed or turned off by any
+  bishopric member on the Invitees tab, which **notifies the other two through `notifyOtherBishopric()`
+  (`admin_setting_changed`), so no trigger list moved** (D4). **An event invite (the Primary program)
+  hands out THIS link, never a pool link (D1)**: a pool link is one registrant's, and a second viewer
+  may drop the first. An event is the AUDIENCE of a share, not a kind of invitee, and ITER-067's
+  "general invite switch on an invitee" is **not built**. `zoom_general_links` holds **versions**:
+  saving stamps the current row `replaced_at` and inserts a new one (`set_zoom_general_link()`, one
+  current per ward by a partial unique index), and each `zoom_general_link_shares` row points at the
+  version it sent, so changing the link never rewrites history (A4). **`join_url` is hidden from
+  `authenticated` by a column grant**, so `select("*")` on `zoom_general_links` is a 42501, the bishop
+  included. Both tables have **a SELECT policy for the bishopric ALONE** (no clerk or executive
+  secretary arm, unlike 095) **and no write policy**; **`lib/zoom/generalLink.ts` is the only file
+  that queries either** (`tests/lib/zoomGeneralLinkSites.test.ts`). **A share is never deleted (D2)**;
+  any bishopric member may correct who it was for, audited by field NAME only. **`methods` records the
+  send buttons pressed, not proof of sending (D3)** — one row per hand-out, created by the first press
+  (never by opening the window) and added to by later ones, serialized in the browser so quick taps
+  make one row. **A typed email address is used once and never stored (A5)**; the browser sends the
+  version id and the server reads the URL. Give a Zoom link offers *Their own link / The ward's general
+  link* **only while a link is saved**. Every QR in the module downloads as a 1024px PNG
+  (`urlQrPrintDataUri()`, the same EC "M" and quiet zone), named after the person or event, never an id.
+  **Decided walking scenario 108:** a turned-off link reads "The general link is turned off." (only
+  a ward that never saved one reads "No general link saved yet.") and **no row carries "Earlier link"
+  while nothing is current**. A correction is applied to its row at once, because a refresh never
+  re-reads the Show more rows (defect 108-D1). The Invitees tab's three sections collapse, and **which
+  are collapsed is stored on the account** in the `zoom` page view (`collapsed`, default empty, so an
+  older saved view opens expanded). A typed search opens every section.
 - **Address geocoding.** The visit-tracker map needs lat/lng. No geocoding provider is
   chosen. Map view is optional — ship the list view first.
 - **Google Calendar sync** for youth activities needs OAuth and token refresh. ICS

@@ -5,14 +5,15 @@ import { SmsHandoff } from "@/components/assignments/SmsHandoff";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { buildJoinLinkGreeting, buildJoinLinkMessage } from "@/lib/zoom/joinLinkMessage";
-import { joinLinkQrDataUri } from "@/lib/zoom/joinLinkQr";
+import { QrCodeFigure } from "./QrCodeFigure";
 
 // HANDING SOMEBODY THEIR OWN ZOOM LINK (ITER-053, z2b): Text it, Share, Email it, or Show QR code.
 //
 // The URL lives only in this component's props and state. It is never logged, never stored in the
 // browser, and never written anywhere by this app — the leader's own phone sends it. Email it is
 // the exception that proves the rule: the browser sends only the invitee's id, and the server reads
-// the link itself (plans/zoom-link-email-and-text.md).
+// the link itself (plans/zoom-link-email-and-text.md). Download PNG under the QR code is the leader
+// deliberately saving the image to print, which ITER-067's scope allows.
 //
 // Text it is TWO texts when there is a number to open: a text cannot hide a link, but a text that is
 // nothing but a link shows as a preview card on most phones.
@@ -58,7 +59,6 @@ async function readError(response: Response, fallback: string): Promise<string> 
 
 export function LinkHandoff({ inviteeId, displayName, phone, email, wardName, joinUrl }: LinkHandoffProps) {
   const [mode, setMode] = useState<Mode>(null);
-  const [qrDataUri, setQrDataUri] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [emailState, setEmailState] = useState<EmailState>("idle");
 
@@ -80,16 +80,9 @@ export function LinkHandoff({ inviteeId, displayName, phone, email, wardName, jo
     }
   }
 
-  async function showQr() {
+  function showQr() {
     setError(undefined);
     setMode("qr");
-    if (qrDataUri) return;
-    try {
-      setQrDataUri(await joinLinkQrDataUri(joinUrl));
-    } catch (caught) {
-      console.error("Could not draw a QR code for a Zoom link", caught);
-      setError("Could not draw the QR code. Use Text it instead.");
-    }
   }
 
   async function sendEmail() {
@@ -133,7 +126,7 @@ export function LinkHandoff({ inviteeId, displayName, phone, email, wardName, jo
           className={buttonClass}
           variant={mode === "qr" ? "primary" : "secondary"}
           aria-pressed={mode === "qr"}
-          onClick={() => void showQr()}
+          onClick={showQr}
         >
           Show QR code
         </Button>
@@ -175,21 +168,13 @@ export function LinkHandoff({ inviteeId, displayName, phone, email, wardName, jo
         </ol>
       ) : null}
 
-      {mode === "qr" && qrDataUri ? (
-        <figure className="flex flex-col items-center gap-2">
-          {/* A data URI drawn in the browser; next/image adds nothing for it. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={qrDataUri}
-            alt={`QR code for ${displayName}'s Zoom link`}
-            width={280}
-            height={280}
-            className="h-auto w-full max-w-[280px] rounded-md bg-white"
-          />
-          <figcaption className="text-center text-sm text-muted">
-            Have them scan this with their phone camera.
-          </figcaption>
-        </figure>
+      {mode === "qr" ? (
+        <QrCodeFigure
+          url={joinUrl}
+          alt={`QR code for ${displayName}'s Zoom link`}
+          caption="Have them scan this with their phone camera."
+          downloadLabel={displayName}
+        />
       ) : null}
     </div>
   );

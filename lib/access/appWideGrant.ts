@@ -129,7 +129,7 @@ export async function withholdAppWideGrantFromExistingWards(
 
     const { error } = await service
       .from("wards")
-      .update({ settings: next as unknown as Json })
+      .update({ settings: next as unknown as NonNullable<Json> })
       .eq("id", ward.id);
 
     if (error) {
@@ -197,7 +197,7 @@ export async function acceptAppWideGrantForWard(
 
   const { error: writeError } = await service
     .from("wards")
-    .update({ settings: next as unknown as Json })
+    .update({ settings: next as unknown as NonNullable<Json> })
     .eq("id", wardId);
 
   if (writeError) {

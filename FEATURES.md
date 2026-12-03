@@ -59,7 +59,7 @@ modules exist; the detailed sections further down describe each one.
 | To Do | ✅ P5 | Module 18 — the spine four other modules hang off |
 | My Appointments | ✅ P5 | Module 19 — visits, scheduled to-dos and youth sign-ups in one list |
 | Message | 🔜 P10 | **Newly in scope 2026-09-20** |
-| Zoom | 🟡 ITER-051, ITER-053, ITER-052 | Each leader's stream Remote control, the link pool and invitees, and public sign-ups with approvals and emails are built; stream attendance is P10, with a named infrastructure risk |
+| Zoom | 🟡 ITER-051, ITER-053, ITER-052, ITER-071 | Each leader's stream Remote control, the link pool and invitees, public sign-ups with approvals and emails, and the ward's general link with event invites are built; stream attendance is P10, with a named infrastructure risk |
 
 ### Finance & Admin
 
@@ -1204,7 +1204,28 @@ which most phones show as a tidy preview card. **Share** passes the link separat
 greeting for the same reason. **Email it** sends the person an email from the app with a **Watch
 sacrament meeting** button and the link behind it; it is off, with a sentence, when there is no
 email address on file or the app's email is not set up. Every message points straight at Zoom, so
-moving the app to a new domain changes none of them.
+moving the app to a new domain changes none of them. Under every **Show QR code** a **Download PNG**
+saves a print-quality image named after the person (ITER-067).
+
+### The ward's general link — built (ITER-071)
+
+Besides each person's own link, the ward keeps one **general link**: Zoom's own registration page,
+made to be passed around. Any member of the bishopric saves, changes or turns it off in the
+**General link** section of the Invitees tab, and the other two are told in the app. While one is
+saved, **Give a Zoom link** asks first: *Their own link* or *The ward's general link*.
+
+The general link can go to **a person** (from the roster or a typed name, with a phone or email
+used to send it and not kept), to **an event** such as the Primary program, or to **nobody named**.
+It has the same Text it, Share, Email it and Show QR code buttons. For an event, Show QR code comes
+first, and a ready-made message — "Scan to watch the Primary Program on Zoom…" — sits in a box to
+edit and **Copy** for a printed invite. An event always uses the general link, never a person's own,
+because a personal link can be dropped when a second person uses it.
+
+Every hand-out is listed under **General link shared**, newest first, ten at a time: who it was for,
+which buttons were pressed ("Texted · Showed QR code" — the app cannot see whether a text was really
+sent), who did it and when. A share made on a link that has since been changed says **Earlier link**.
+A share is never deleted; **Fix who for** corrects who it was for. Only the bishopric sees this
+section — not the ward clerk or the executive secretary.
 
 ### Sign-ups — built (ITER-052)
 

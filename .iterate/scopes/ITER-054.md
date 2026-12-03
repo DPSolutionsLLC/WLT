@@ -49,6 +49,9 @@ see it, and only then decide what reports to build.
   decides the matching rule and the shared-link rule. Strip it of real names before it goes into
   the repo or a test fixture.
 - Attendance attaches to the **person**, not the link (see ITER-053).
+- **The ward's general link (ITER-071) is outside this.** A person who registers through it registers
+  with Zoom directly, so their attendance cannot attach to an app invitee; an event share is not an
+  invitee either, so it never appears in attendance.
 - Nothing reads the clock to refresh this; it is imported data (CLAUDE.md: computed, never
   stored — "last attended" and counts should be computed from the attendance rows).
 - Times render in the ward's zone (rule 12).

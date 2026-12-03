@@ -61,7 +61,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
 
     const wardName = await readWardName(user.wardId, service);
     const result = await sendJoinLinkEmail({
-      inviteeId,
+      logContext: { inviteeId },
       to: invitee.email,
       email: buildJoinLinkEmail({ displayName: invitee.displayName, wardName, joinUrl }),
     });

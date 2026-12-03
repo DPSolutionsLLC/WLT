@@ -95,7 +95,7 @@ export async function writeQuickLinks(
     .from("users")
     // MERGE. See the header.
     .update({
-      settings: { ...existing, [QUICK_LINKS_KEY]: quickLinks } as unknown as Json,
+      settings: { ...existing, [QUICK_LINKS_KEY]: quickLinks } as unknown as NonNullable<Json>,
     })
     .eq("id", userId)
     .select("settings")
@@ -173,7 +173,7 @@ export async function writePageView(
   const { data, error } = await supabase
     .from("users")
     // MERGE, at both levels. See the header.
-    .update({ settings: { ...existing, [PAGE_VIEWS_KEY]: pageViews } as unknown as Json })
+    .update({ settings: { ...existing, [PAGE_VIEWS_KEY]: pageViews } as unknown as NonNullable<Json> })
     .eq("id", userId)
     .select("id")
     .maybeSingle();

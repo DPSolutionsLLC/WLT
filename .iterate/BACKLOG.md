@@ -110,10 +110,10 @@ Suggested order: 051 → 053 → 052 → 054. Future (design for, don't build): 
 - ITER-052 — _completed 2026-11-23 (6b8006b + b1bcbbf + 3c0ccc2)_
 - [ ] ITER-054 — Weekly Zoom attendance import → [scope](.iterate/scopes/ITER-054.md)
   _Get a real exported Zoom report from the church account before planning._
-- [ ] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message → [scope](.iterate/scopes/ITER-067.md)
+- [ ] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message → [scope](.iterate/scopes/ITER-067.md) | [plan](plans/zoom-general-link-and-event-invites.md)
   _Added 2026-11-16. Wanted for the upcoming Primary program. Assumes one registrant link works for
   many viewers; the user will test it. Plan ahead of ITER-054 (it does not depend on it)._
-- [ ] ITER-071 — Share the ward's general Zoom link from the Invitees tab → [scope](.iterate/scopes/ITER-071.md)
+- [ ] ITER-071 — Share the ward's general Zoom link from the Invitees tab → [scope](.iterate/scopes/ITER-071.md) | [plan](plans/zoom-general-link-and-event-invites.md)
   _Added 2026-12-02. A bishopric-editable general registration link shared from Give a Zoom link,
   each share recorded in a bishopric-only section. Overlaps ITER-067's general invite: plan together._
 

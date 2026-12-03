@@ -1,6 +1,6 @@
 {
   "generatedFrom": "testing/scenarios",
-  "scenarioCount": 106,
+  "scenarioCount": 107,
   "scenarios": [
     {
       "id": "admin:scenario-067-asking-for-a-permission",
@@ -2605,10 +2605,10 @@
         "Each reference's title sits directly above its link, with a blank line between references, for one person and for several",
         "James reads \"James Smith\" on every tab and \"Brother James Smith\" on the program; after \"Jim\" is saved all read \"Jim Smith\" without a reload",
         "The two Johns show initials on every screen and on the program",
-        "\"james smith\", \"robert\", \"jim\" and \"smith, james\" each find James on Who's Next",
+        "\"james smith\", \"robert\", \"jim\" and \"smith, james\" each find James on Who's Next; \"john smith\" finds both Johns and \"mary lee\" finds Mary Ann Lee",
         "S1's executive-secretary chip still reads \"sent\" on first load, and `planner_documents` is unchanged by opening the page",
         "Place on Sunday is greyed with a visible reason on \"Any Sunday\", and works with a specific Sunday: the window closes, the slot is tentative with the topic, and no `considers` document was created (read back)",
-        "Each refusal shows its reason in the window and writes nothing; one Undo removes a placement",
+        "Each refusal shows its reason in the window, in an amber box that stands apart from the grey tip, and writes nothing; one Undo removes a placement",
         "All four pickers show Regular, Fast Sunday and Stake Conference rows as agreed; month rows have no summary",
         "Tapping a summary shows slots, topics and conductor; closing returns to the same scroll position; Escape closes one layer at a time",
         "With unsaved edits on S2 the list and the fill line show the same counts",
@@ -4205,6 +4205,47 @@
         "Legible in light and dark."
       ],
       "seedCommand": "npm run seed -- zoom/scenario-098-zoom-registration-approvals"
+    },
+    {
+      "id": "zoom:scenario-108-zoom-general-link",
+      "path": "zoom/scenario-108-zoom-general-link",
+      "name": "Zoom general link and event invites",
+      "scope": "ITER-071",
+      "part": 1,
+      "tags": [
+        "zoom",
+        "full",
+        "security",
+        "phone"
+      ],
+      "prerequisites": "none",
+      "purpose": "Walks saving, sharing and correcting the ward's **general Zoom link**, an **event invite** with a\nprint-quality PNG and an editable message, and the clerk's view of nothing. The RLS and route tests\nprove the rules; this proves the screens say them at phone width. Seeding helps because the shares\nlist, a share on an earlier version and a corrected share are slow to build by hand.\n\nCovers ITER-071 and ITER-067 (plans/zoom-general-link-and-event-invites.md, slices ga–gc).",
+      "checklist": [
+        "The section shows \"Saved by Dana Whitmore · <yesterday>\" and 10 shares, newest first; Show more reveals the remaining 2",
+        "The Ruth Calder share (on the earlier version) carries the \"Earlier link\" chip",
+        "After Change, the bishop and counselor 1 each have a \"Zoom general link changed\" notification; counselor 2 does not",
+        "The Text it share appears at the top: \"For Rose Tanner · Texted · Owen Pryce · <today>\", and the second text is the changed link alone",
+        "The event share's row reads \"For Christmas Program (event) · Showed QR code · Downloaded QR · Copied message\"",
+        "The downloaded file is named `christmas-program-zoom-qr.png` and is 1024px wide",
+        "The copied message contains \"Christmas Program\" and the sentence added before Copy",
+        "The corrected share reads \"For Walk Visitor … · corrected\"; the audit row's detail is `{ shareId, changedFields: [...] }` with field names only",
+        "The corrected row reads \"For Walk Visitor\" the moment the window closes, with no reload, even though it came from Show more (defect 108-D1)",
+        "The ward clerk sees the people list and **no** General link section, and no Give a Zoom link button",
+        "With the general link turned off, the section reads \"The general link is turned off.\" and no row carries \"Earlier link\"",
+        "With the general link turned off, Give a Zoom link opens straight on today's form with no choice",
+        "A collapsed section shows only its heading (with a count for the people sections); after a reload it is still collapsed",
+        "Typing in the invitee search shows matches even inside a collapsed section",
+        "A personal link's Show QR code also offers Download PNG, named after the person",
+        "No audit row and no page's HTML contains `zoom.us/webinar` except inside an open hand-out window",
+        "No horizontal overflow at 375px; every button is at least 44×44",
+        "The downloaded PNG scans from a phone when printed about 3 cm wide **(real printer)**",
+        "At 375px the hand-out window's choice, buttons and message box fit with no sideways scroll **(real phone)**",
+        "The general greeting reads warmly and makes clear the link can be shared",
+        "The event message reads well enough to print under the QR code",
+        "The shares list is easy to scan, and the \"Earlier link\" chip is understandable",
+        "Legible in light and dark"
+      ],
+      "seedCommand": "npm run seed -- zoom/scenario-108-zoom-general-link"
     }
   ]
 }

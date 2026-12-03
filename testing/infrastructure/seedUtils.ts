@@ -2830,3 +2830,67 @@ export async function createZoomInvitee(options: {
     "id",
   );
 }
+
+// ============================================================================
+// The ward's general Zoom link and who it was shared with (ITER-071, migration 109)
+// ============================================================================
+
+// One VERSION of the general link. `replacedAt` set makes it an earlier version; at most one per
+// ward may be current (a partial unique index), so seed the replaced one first.
+export async function seedZoomGeneralLink(options: {
+  label: string;
+  joinUrl: string;
+  createdBy?: string;
+  createdAt?: string;
+  replacedAt?: string;
+  replacedBy?: string;
+}): Promise<string> {
+  return insertRow(
+    "zoom_general_links",
+    {
+      id: testUuid(`zoom-general-link:${options.label}`),
+      ward_id: TEST_WARD_ID,
+      join_url: options.joinUrl,
+      created_by: options.createdBy ?? null,
+      created_at: options.createdAt ?? new Date().toISOString(),
+      replaced_at: options.replacedAt ?? null,
+      replaced_by: options.replacedBy ?? null,
+    },
+    "id",
+  );
+}
+
+// One hand-out of the general link. Exactly one of `displayName` (a person) or `eventName` (an
+// event) may be given; neither means nobody was named — migration 109's recipient CHECK.
+export async function seedZoomGeneralLinkShare(options: {
+  label: string;
+  generalLinkId: string;
+  sharedBy?: string;
+  sharedAt: string;
+  memberId?: string;
+  displayName?: string;
+  eventName?: string;
+  methods: readonly ("text" | "share" | "email" | "qr" | "download" | "copy")[];
+  correctedBy?: string;
+  correctedAt?: string;
+}): Promise<string> {
+  const recipientKind = options.eventName ? "event" : options.displayName ? "person" : "nobody";
+  return insertRow(
+    "zoom_general_link_shares",
+    {
+      id: testUuid(`zoom-general-link-share:${options.label}`),
+      ward_id: TEST_WARD_ID,
+      general_link_id: options.generalLinkId,
+      shared_by: options.sharedBy ?? null,
+      shared_at: options.sharedAt,
+      recipient_kind: recipientKind,
+      member_id: recipientKind === "person" ? (options.memberId ?? null) : null,
+      display_name: recipientKind === "person" ? options.displayName : null,
+      event_name: recipientKind === "event" ? options.eventName : null,
+      methods: [...options.methods],
+      corrected_by: options.correctedBy ?? null,
+      corrected_at: options.correctedAt ?? null,
+    },
+    "id",
+  );
+}

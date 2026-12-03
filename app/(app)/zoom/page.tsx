@@ -15,6 +15,12 @@ import {
   canManageRemoteLinks,
   canViewInvitees,
 } from "@/lib/zoom/access";
+import {
+  GENERAL_LINK_SHARES_PAGE_SIZE,
+  listGeneralLinkShares,
+  readGeneralLinkStatus,
+  readGeneralLinkEverSaved,
+} from "@/lib/zoom/generalLink";
 import { listInvitees } from "@/lib/zoom/invitees";
 import { describePoolLevel, listPool } from "@/lib/zoom/joinLinkPool";
 import { resolveSiteUrl } from "@/lib/program/queries";
@@ -65,15 +71,19 @@ export default async function ZoomPage({ searchParams }: ZoomPageProps) {
 
   const viewsInvitees = canViewInvitees(user, roleAccess);
 
-  const [pool, invitees, wardName, registrations, registrationSettings, questions, bishopric] = await Promise.all([
-    managesInvitees ? listPool(supabase) : Promise.resolve(null),
-    viewsInvitees ? listInvitees(supabase) : Promise.resolve(null),
-    managesInvitees ? readWardName(user.wardId, supabase) : Promise.resolve(null),
-    viewsInvitees ? listRegistrations(user.wardId, supabase) : Promise.resolve(null),
-    viewsInvitees ? readRegistrationSettings(user.wardId, supabase) : Promise.resolve(null),
-    viewsInvitees ? listQuestions(user.wardId, supabase) : Promise.resolve(null),
-    viewsInvitees ? listBishopricUsers(user.wardId, supabase) : Promise.resolve(null),
-  ]);
+  // The ward's general link (ITER-071, migration 109) is the bishopric's alone, read through their own
+  // client, whose column grant leaves out `join_url` — the status and the shares, never the URL.
+  const [pool, invitees, wardName, registrations, registrationSettings, questions, bishopric, generalLink] =
+    await Promise.all([
+      managesInvitees ? listPool(supabase) : Promise.resolve(null),
+      viewsInvitees ? listInvitees(supabase) : Promise.resolve(null),
+      managesInvitees ? readWardName(user.wardId, supabase) : Promise.resolve(null),
+      viewsInvitees ? listRegistrations(user.wardId, supabase) : Promise.resolve(null),
+      viewsInvitees ? readRegistrationSettings(user.wardId, supabase) : Promise.resolve(null),
+      viewsInvitees ? listQuestions(user.wardId, supabase) : Promise.resolve(null),
+      viewsInvitees ? listBishopricUsers(user.wardId, supabase) : Promise.resolve(null),
+      managesInvitees ? readGeneralLinkData(supabase) : Promise.resolve(null),
+    ]);
 
   // The private decline notes (migration 098): no signed-in client can select the column, so the
   // bishopric's are read with the service role AFTER canManageInvitees(). Never for anybody else.
@@ -137,12 +147,14 @@ export default async function ZoomPage({ searchParams }: ZoomPageProps) {
         linkRows={linkRows}
         pool={pool}
         invitees={invitees}
+        generalLink={generalLink}
         signUps={signUps}
         canManageInvitees={managesInvitees}
         user={user}
         wardName={wardName}
         visibleTabs={visibleTabs}
         initialTab={initialZoomTab(initialView.tab, visibleTabs)}
+        initialCollapsed={initialView.collapsed}
       />
     </div>
   );
@@ -163,4 +175,17 @@ async function readWardName(
   }
 
   return data?.name ?? null;
+}
+
+async function readGeneralLinkData(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>) {
+  const [status, hasEverSaved] = await Promise.all([
+    readGeneralLinkStatus(supabase),
+    readGeneralLinkEverSaved(supabase),
+  ]);
+  const page = await listGeneralLinkShares(supabase, {
+    limit: GENERAL_LINK_SHARES_PAGE_SIZE,
+    offset: 0,
+    currentLinkId: status?.id ?? null,
+  });
+  return { status, hasEverSaved, shares: page.shares, hasMore: page.hasMore };
 }

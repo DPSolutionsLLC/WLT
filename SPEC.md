@@ -557,6 +557,32 @@ UNIQUE (ward_id, position)
 `updateCalling()` and `endCalling()` turn off (`holder_changed`) every live link whose calling no
 longer matches, so an undone change never revives a link.
 
+### The ward's general Zoom link *(ITER-071 + ITER-067, migration 109)*
+One general link per ward — Zoom's registration page — kept as **versions**, and one row per
+hand-out. Both tables have **a SELECT policy for the bishopric alone** (`is_bishopric()` in
+`current_ward_id()`, no clerk or executive secretary arm) **and no write policy**, plus the
+restrictive `'zoom'` release policy. Only `lib/zoom/generalLink.ts` queries them.
+```sql
+-- zoom_general_links: versions; at most one current (replaced_at IS NULL) per ward
+id, ward_id
+join_url     text  -- https:// on zoom.us or a subdomain, ≤ 2000. HIDDEN from authenticated by a
+                   -- column grant, so select("*") through a user's client is a 42501
+created_by, created_at, replaced_at, replaced_by
+UNIQUE (id, ward_id); UNIQUE (ward_id) WHERE replaced_at IS NULL
+
+-- zoom_general_link_shares: never deleted; who-for may be corrected
+id, ward_id, general_link_id (composite to zoom_general_links: the VERSION it sent)
+shared_by, shared_at
+recipient_kind  -- 'nobody' | 'person' | 'event'
+member_id (composite to members, ON DELETE SET NULL (member_id)), display_name (snapshot), event_name
+                -- a CHECK: nobody has none of the three; person has display_name; event has event_name
+methods text[]  -- buttons pressed: 'text' | 'share' | 'email' | 'qr' | 'download' | 'copy'
+corrected_by, corrected_at
+```
+Functions (service role only): `set_zoom_general_link(ward, actor, url)` stamps the current version
+replaced and inserts the new one (the same URL returns the current id unchanged);
+`clear_zoom_general_link(ward, actor)` stamps it and returns whether there was one.
+
 ### Zoom sign-ups *(ITER-052, migration 096)*
 A public request for a stream link, reached from a QR code or a shared link. **A sign-up is a
 request, not an invitee**: approval creates an ordinary `zoom_invitees` row
@@ -1979,6 +2005,30 @@ POST   /api/zoom/invitees/[id]/email        Email the invitee their own join lin
 ```
 The browser sends only the id; the link is read with the service role and never appears in the
 response, an audit row or a log line. Pressing again sends again.
+
+### The ward's general Zoom link  *(ITER-071 — `zoom.manage_invitees` + a bishopric calling)*
+```
+GET    /api/zoom/general-link                { id, url } of the current version, Cache-Control: no-store;
+                                             404 "No general link is saved yet." Not audited.
+PUT    /api/zoom/general-link                { url } — saves or changes it. 400 unless https on zoom.us.
+                                             When it changed: audited zoom_general_link_saved
+                                             { generalLinkId, replacedPrevious } and the other two
+                                             bishopric members notified. 200 { status }.
+DELETE /api/zoom/general-link                Turns it off; 404 when none. Audited
+                                             zoom_general_link_turned_off, the other two notified.
+GET    /api/zoom/general-link/shares?offset= { shares, hasMore }, ten at a time, newest first. No URL.
+POST   /api/zoom/general-link/shares         { recipient, method, generalLinkId } — the first button
+                                             pressed. 201 { shareId }. A replaced version is accepted;
+                                             an unknown one is 400. Audited zoom_general_link_shared.
+PATCH  /api/zoom/general-link/shares/[id]    { addMethod } (idempotent) OR { recipient } (audited
+                                             zoom_general_link_share_corrected { shareId, changedFields },
+                                             names only). 404 unknown. There is no DELETE.
+POST   /api/zoom/general-link/email          { generalLinkId, to, recipient, shareId? } — emails that
+                                             version's link; records `email` only after a send. 409 not
+                                             set up; 502 Resend refused; a record failure after a send is
+                                             200 { shareId: null, warning }. The address is never stored.
+```
+The URL never enters an audit row, a log line or browser storage.
 
 ### Zoom sign-ups  *(ITER-052 — settings: `zoom.manage_invitees` + a bishopric calling; questions: `zoom.manage_registration_questions`, non-overridable, held by the bishopric, the clerk and the executive secretary)*
 ```

@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CollapsibleHeading } from "@/app/(app)/zoom/CollapsibleHeading";
 import { EditInviteeModal } from "@/app/(app)/zoom/EditInviteeModal";
+import { GeneralLinkSection, type GeneralLinkData } from "@/app/(app)/zoom/GeneralLinkSection";
 import { HandOutModal, type HandOutResult } from "@/app/(app)/zoom/HandOutModal";
 import { LinkHandoff } from "@/app/(app)/zoom/LinkHandoff";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +14,7 @@ import { Modal } from "@/components/ui/Modal";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { describeInviteeRow, matchesInviteeSearch } from "@/lib/zoom/inviteeRow";
 import type { ZoomInvitee } from "@/lib/zoom/invitees";
+import type { ZoomSection } from "@/lib/zoom/zoomView";
 import type { SessionUser } from "@/types/domain";
 
 // THE INVITEES TAB (ITER-053, z2b) — everyone holding a Zoom join link, or waiting for one.
@@ -40,9 +43,22 @@ export type InviteesPanelProps = {
   canManage: boolean;
   user: SessionUser;
   wardName: string | null;
+  // Null unless the reader is the bishopric (canManageInvitees).
+  generalLink: GeneralLinkData | null;
+  // Which sections are collapsed, remembered on the account by ZoomTabs.
+  collapsed: readonly ZoomSection[];
+  onToggleSection: (section: ZoomSection) => void;
 };
 
-export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesPanelProps) {
+export function InviteesPanel({
+  invitees,
+  canManage,
+  user,
+  wardName,
+  generalLink,
+  collapsed,
+  onToggleSection,
+}: InviteesPanelProps) {
   const router = useRouter();
   const [isHandingOut, setIsHandingOut] = useState(false);
   const [search, setSearch] = useState("");
@@ -52,6 +68,9 @@ export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesP
   const visible = invitees.filter((invitee) => matchesInviteeSearch(invitee, search));
   const waiting = visible.filter((invitee) => invitee.linkGivenAt === null);
   const given = visible.filter((invitee) => invitee.linkGivenAt !== null);
+  // A typed search opens every section, so a match is never hidden inside a collapsed one.
+  const isSearching = search.trim() !== "";
+  const isCollapsed = (section: ZoomSection) => !isSearching && collapsed.includes(section);
 
   const openInvitee = invitees.find((invitee) => invitee.id === openId) ?? null;
   const editingInvitee = invitees.find((invitee) => invitee.id === editingId) ?? null;
@@ -84,10 +103,15 @@ export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesP
 
       {waiting.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="zoom-invitees-waiting">
-          <h2 id="zoom-invitees-waiting" className="text-sm font-semibold text-foreground">
-            Waiting for a link
-          </h2>
-          <ul className="flex flex-col gap-1">
+          <CollapsibleHeading
+            id="zoom-invitees-waiting"
+            title="Waiting for a link"
+            count={waiting.length}
+            collapsed={isCollapsed("waiting")}
+            controlsId="zoom-invitees-waiting-list"
+            onToggle={() => onToggleSection("waiting")}
+          />
+          <ul id="zoom-invitees-waiting-list" className="flex flex-col gap-1" hidden={isCollapsed("waiting")}>
             {waiting.map((invitee) => (
               <InviteeRowItem
                 key={invitee.id}
@@ -102,16 +126,15 @@ export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesP
 
       {given.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="zoom-invitees-given">
-          {waiting.length > 0 ? (
-            <h2 id="zoom-invitees-given" className="text-sm font-semibold text-foreground">
-              Have a link
-            </h2>
-          ) : (
-            <h2 id="zoom-invitees-given" className="sr-only">
-              Have a link
-            </h2>
-          )}
-          <ul className="flex flex-col gap-1">
+          <CollapsibleHeading
+            id="zoom-invitees-given"
+            title="Have a link"
+            count={given.length}
+            collapsed={isCollapsed("given")}
+            controlsId="zoom-invitees-given-list"
+            onToggle={() => onToggleSection("given")}
+          />
+          <ul id="zoom-invitees-given-list" className="flex flex-col gap-1" hidden={isCollapsed("given")}>
             {given.map((invitee) => (
               <InviteeRowItem
                 key={invitee.id}
@@ -128,6 +151,16 @@ export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesP
         <p className="text-sm text-muted">Nobody matches that name.</p>
       ) : null}
 
+      {canManage && generalLink ? (
+        <GeneralLinkSection
+          {...generalLink}
+          user={user}
+          onChanged={refresh}
+          collapsed={collapsed.includes("general")}
+          onToggleCollapsed={() => onToggleSection("general")}
+        />
+      ) : null}
+
       {canManage ? (
         <HandOutModal
           isOpen={isHandingOut}
@@ -135,6 +168,7 @@ export function InviteesPanel({ invitees, canManage, user, wardName }: InviteesP
           onSaved={refresh}
           user={user}
           wardName={wardName}
+          hasGeneralLink={(generalLink?.status ?? null) !== null}
         />
       ) : null}
 

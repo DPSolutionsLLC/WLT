@@ -54,7 +54,7 @@ export function buildJoinLinkMessage(input: JoinLinkMessageInput): string {
   return `${buildJoinLinkGreeting(input)}\n\n${input.joinUrl}`;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

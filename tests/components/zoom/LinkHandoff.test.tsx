@@ -57,6 +57,16 @@ describe("LinkHandoff", () => {
     expect(screen.getByText("Have them scan this with their phone camera.")).toBeTruthy();
   });
 
+  it("offers the QR code as a print-quality PNG named after the person", async () => {
+    render(<LinkHandoff {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
+    const download = await screen.findByRole("link", { name: "Download PNG" });
+    expect(download.getAttribute("download")).toBe("ann-lee-zoom-qr.png");
+    expect(download.getAttribute("href")?.startsWith("data:image/png")).toBe(true);
+    const image = screen.getByRole("img", { name: /QR code for Ann Lee/ });
+    expect(download.getAttribute("href")).not.toBe(image.getAttribute("src"));
+  });
+
   it("splits Text it into a greeting without the link, then the link alone", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     defineClipboard(writeText);

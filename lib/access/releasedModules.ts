@@ -236,6 +236,8 @@ export const RELEASED_MODULES = [
       "zoom_registration_questions",
       "zoom_registrations",
       "zoom_registration_responses",
+      "zoom_general_links",
+      "zoom_general_link_shares",
     ],
   },
 ] as const satisfies readonly {

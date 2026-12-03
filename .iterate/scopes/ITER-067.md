@@ -2,6 +2,7 @@
 
 **Type:** Modification
 **Status:** Backlogged
+**Plan:** plans/zoom-general-link-and-event-invites.md
 **Created:** 2026-11-16
 
 ## Summary
@@ -57,6 +58,8 @@ Eventually the app's own printed program will carry this. For now, a download is
   copies a ready-made message (edited if wanted) to place beside it.
 
 ## Scope Notes
+- **Superseded in planning 2026-12-02 (D1):** an event invite shares the ward's general link
+  (ITER-071); the invitee switch is not built. See plans/zoom-general-link-and-event-invites.md.
 - **⚠️ An untested assumption, accepted by the user.** A pool link is a personal registrant link, and
   Zoom may allow it on **only one device at a time**, depending on the account's "join from multiple
   devices" setting. If so, a second viewer scanning a printed code can drop the first. The user chose

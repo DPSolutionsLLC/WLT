@@ -102,7 +102,7 @@ export async function writeDefaultSpeakingSlots(
       settings: {
         ...existing,
         [SETTINGS_KEY]: defaultSpeakingSlots,
-      } as unknown as Json,
+      } as unknown as NonNullable<Json>,
     })
     .eq("id", wardId)
     .select("settings")

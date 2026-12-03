@@ -254,7 +254,7 @@ async function applyWardGrant(
 
   const { error: writeError } = await service
     .from("wards")
-    .update({ settings: next as unknown as Json })
+    .update({ settings: next as unknown as NonNullable<Json> })
     .eq("id", wardId);
 
   if (writeError) {

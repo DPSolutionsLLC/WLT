@@ -254,7 +254,7 @@ async function insertRegistration(
         phone_digits: fields.phoneDigits,
         email: fields.input.email,
         says_member: fields.input.saysMember,
-        answers: fields.answers as unknown as Json,
+        answers: fields.answers as unknown as NonNullable<Json>,
         status: "pending",
         held_reason: fields.heldReason,
         status_token_hash: hash,

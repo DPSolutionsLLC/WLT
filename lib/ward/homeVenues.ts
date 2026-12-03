@@ -186,7 +186,7 @@ export async function writeHomeVenues(
       settings: {
         ...existing,
         [SETTINGS_KEY]: normalised,
-      } as unknown as Json,
+      } as unknown as NonNullable<Json>,
     })
     .eq("id", wardId)
     .select("settings")

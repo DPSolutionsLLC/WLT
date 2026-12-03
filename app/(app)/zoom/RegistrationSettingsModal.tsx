@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { Modal } from "@/components/ui/Modal";
-import { urlQrDataUri } from "@/lib/zoom/joinLinkQr";
+import { urlQrDataUri, urlQrPrintDataUri } from "@/lib/zoom/joinLinkQr";
 import type { RegistrationSettings } from "@/lib/zoom/registrationSettings";
 
 // THE SIGN-UP SETTINGS WINDOW (ITER-052) — the bishopric's three switches, the public link and its
@@ -88,14 +88,17 @@ export function RegistrationSettingsModal({
   const [error, setError] = useState<string | undefined>();
   const [copied, setCopied] = useState(false);
   const [qrDataUri, setQrDataUri] = useState<string | null>(null);
+  const [qrPrintDataUri, setQrPrintDataUri] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | undefined>();
 
   useEffect(() => {
     if (!isOpen || !registrationUrl || qrDataUri) return;
     let cancelled = false;
-    urlQrDataUri(registrationUrl)
-      .then((uri) => {
-        if (!cancelled) setQrDataUri(uri);
+    Promise.all([urlQrDataUri(registrationUrl), urlQrPrintDataUri(registrationUrl)])
+      .then(([screenUri, printUri]) => {
+        if (cancelled) return;
+        setQrDataUri(screenUri);
+        setQrPrintDataUri(printUri);
       })
       .catch((caught: unknown) => {
         console.error("Could not draw the sign-up page's QR code", caught);
@@ -191,9 +194,9 @@ export function RegistrationSettingsModal({
                 <Button variant="secondary" onClick={() => void copyLink()}>
                   {copied ? "Link copied" : "Copy link"}
                 </Button>
-                {qrDataUri ? (
+                {qrPrintDataUri ? (
                   <a
-                    href={qrDataUri}
+                    href={qrPrintDataUri}
                     download="zoom-sign-up-qr.png"
                     className={
                       "inline-flex min-h-11 items-center justify-center rounded-md border border-border " +

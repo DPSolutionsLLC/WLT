@@ -99,7 +99,7 @@ describe("activity log scoping", () => {
 
     const { error: writeError } = await fixtures.service
       .from("wards")
-      .update({ settings: settings as Json })
+      .update({ settings: settings as NonNullable<Json> })
       .eq("id", fixtures.wardAId);
     if (writeError) throw new Error(writeError.message);
   };

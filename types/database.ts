@@ -54,6 +54,7 @@ export type Database = {
           status: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -121,6 +122,7 @@ export type Database = {
           status: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           agenda_id?: string | null
           assigned_to?: string | null
@@ -190,6 +192,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           confirmed_attendance?: boolean | null
@@ -249,6 +252,7 @@ export type Database = {
           source_url: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -294,6 +298,7 @@ export type Database = {
           taking_part: boolean
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -360,6 +365,7 @@ export type Database = {
           title: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           all_day?: boolean
           calendar_id?: string | null
@@ -435,6 +441,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -488,6 +495,7 @@ export type Database = {
           id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -527,6 +535,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_log_id: string
           created_at?: string
@@ -580,6 +589,7 @@ export type Database = {
           started_on: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           created_at?: string
@@ -646,6 +656,7 @@ export type Database = {
           status: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email_recipient_count?: number | null
@@ -705,6 +716,7 @@ export type Database = {
           ward_context: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           conference_preferences?: Json | null
           created_at?: string
@@ -758,6 +770,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           approved?: boolean | null
           assignment_id: string
@@ -811,6 +824,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           comment: string
@@ -874,6 +888,7 @@ export type Database = {
           outcome: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           cancellation_days_notice?: number | null
@@ -957,6 +972,7 @@ export type Database = {
           topic_title: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           assignment_type?: string | null
@@ -1105,6 +1121,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -1151,6 +1168,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           cadence?: string
           created_at?: string
@@ -1204,6 +1222,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -1252,6 +1271,7 @@ export type Database = {
           thread_type: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1293,6 +1313,7 @@ export type Database = {
           id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           chunk_index?: number | null
           content: string
@@ -1342,6 +1363,7 @@ export type Database = {
           title: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           desired_frequency_months?: number | null
@@ -1394,6 +1416,7 @@ export type Database = {
           org_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1453,6 +1476,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           cadence_amount: number
           cadence_unit: string
@@ -1517,6 +1541,7 @@ export type Database = {
           longitude: number | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string
@@ -1561,6 +1586,7 @@ export type Database = {
           sunday_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_suggested?: boolean
           cancelled_at?: string | null
@@ -1619,6 +1645,7 @@ export type Database = {
           title: string
           topic_tags: string[]
         }
+        ComputedFields: never
         Insert: {
           id?: number
           number: number
@@ -1651,6 +1678,7 @@ export type Database = {
           used_at: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           counselor_position?: number | null
           created_at?: string
@@ -1723,6 +1751,7 @@ export type Database = {
           role: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           calling_id?: string | null
@@ -1781,6 +1810,7 @@ export type Database = {
           uploaded_by: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           conference_date?: string | null
           file_url?: string | null
@@ -1834,6 +1864,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1884,6 +1915,7 @@ export type Database = {
           org_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1948,6 +1980,7 @@ export type Database = {
           status: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           birth_date?: string | null
           callings?: string | null
@@ -2027,6 +2060,7 @@ export type Database = {
           sunday_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelled_at?: string | null
           cancelled_reason?: string | null
@@ -2075,6 +2109,7 @@ export type Database = {
           trigger_key: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_roles?: string[]
@@ -2110,6 +2145,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           email_enabled?: boolean
           id?: string
@@ -2154,6 +2190,7 @@ export type Database = {
           trigger_key: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -2200,6 +2237,7 @@ export type Database = {
           type: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2229,7 +2267,7 @@ export type Database = {
       planner_documents: {
         Row: {
           collection: string
-          data: Json
+          data: NonNullable<Json>
           document_id: string
           id: string
           layer: string
@@ -2237,9 +2275,10 @@ export type Database = {
           updated_by: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           collection: string
-          data: Json
+          data: NonNullable<Json>
           document_id: string
           id?: string
           layer: string
@@ -2249,7 +2288,7 @@ export type Database = {
         }
         Update: {
           collection?: string
-          data?: Json
+          data?: NonNullable<Json>
           document_id?: string
           id?: string
           layer?: string
@@ -2276,24 +2315,25 @@ export type Database = {
       }
       planner_history: {
         Row: {
-          agenda_rows: Json
-          conducting: Json
+          agenda_rows: NonNullable<Json>
+          conducting: NonNullable<Json>
           imported_at: string
-          meetings: Json
+          meetings: NonNullable<Json>
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
-          agenda_rows: Json
-          conducting: Json
+          agenda_rows: NonNullable<Json>
+          conducting: NonNullable<Json>
           imported_at?: string
-          meetings: Json
+          meetings: NonNullable<Json>
           ward_id: string
         }
         Update: {
-          agenda_rows?: Json
-          conducting?: Json
+          agenda_rows?: NonNullable<Json>
+          conducting?: NonNullable<Json>
           imported_at?: string
-          meetings?: Json
+          meetings?: NonNullable<Json>
           ward_id?: string
         }
         Relationships: [
@@ -2321,6 +2361,7 @@ export type Database = {
           sunday_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           asked_at?: string | null
           asked_by?: string | null
@@ -2396,6 +2437,7 @@ export type Database = {
           sunday_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -2473,6 +2515,7 @@ export type Database = {
           slug: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2509,6 +2552,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           flagged?: boolean
           id?: string
@@ -2556,6 +2600,7 @@ export type Database = {
           speakers: string[] | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -2604,6 +2649,7 @@ export type Database = {
           run_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_id: string
@@ -2647,6 +2693,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -2710,6 +2757,7 @@ export type Database = {
           updated_by: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_type: string
           created_at?: string
@@ -2777,6 +2825,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_type: string
           created_at?: string
@@ -2820,6 +2869,7 @@ export type Database = {
           sent_by_user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           month?: string | null
@@ -2870,6 +2920,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           chorister_member_id?: string | null
@@ -2953,6 +3004,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -3019,6 +3071,7 @@ export type Database = {
           type: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           conducting_user_id?: string | null
           created_at?: string
@@ -3083,6 +3136,7 @@ export type Database = {
           source: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           citation: string
@@ -3149,6 +3203,7 @@ export type Database = {
           session_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           bills_1?: number
           bills_10?: number
@@ -3217,6 +3272,7 @@ export type Database = {
           session_date: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_clear_at?: string | null
           created_at?: string
@@ -3259,6 +3315,7 @@ export type Database = {
           todo_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           created_at?: string
@@ -3302,6 +3359,7 @@ export type Database = {
           todo_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           done_at?: string | null
@@ -3367,6 +3425,7 @@ export type Database = {
           zoom_invitee_id: string | null
           zoom_registration_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action_item_id?: string | null
           ask_assignment_id?: string | null
@@ -3534,6 +3593,7 @@ export type Database = {
           title: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_topic_id?: string | null
           category?: string | null
@@ -3600,6 +3660,7 @@ export type Database = {
           title: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -3646,6 +3707,7 @@ export type Database = {
           unit_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           counselor_position?: number | null
           created_at?: string
@@ -3697,6 +3759,7 @@ export type Database = {
           type: string
           unit_number: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -3739,6 +3802,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string | null
@@ -3823,11 +3887,12 @@ export type Database = {
           id: string
           is_active: boolean
           last_name: string | null
-          settings: Json
+          settings: NonNullable<Json>
           theme_preference: string
           username: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           active_ward_id?: string | null
           created_at?: string
@@ -3836,7 +3901,7 @@ export type Database = {
           id: string
           is_active?: boolean
           last_name?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           theme_preference?: string
           username?: string | null
           ward_id: string
@@ -3849,7 +3914,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           last_name?: string | null
-          settings?: Json
+          settings?: NonNullable<Json>
           theme_preference?: string
           username?: string | null
           ward_id?: string
@@ -3883,6 +3948,7 @@ export type Database = {
           user_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           appointment_id: string
           created_at?: string
@@ -3950,6 +4016,7 @@ export type Database = {
           visit_log_id: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           created_at?: string
@@ -4034,6 +4101,7 @@ export type Database = {
           org_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           assigned_to: string
@@ -4122,6 +4190,7 @@ export type Database = {
           title: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           cadence_amount?: number | null
           cadence_unit?: string | null
@@ -4203,6 +4272,7 @@ export type Database = {
           visit_type: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           arrangement?: string
           attempt_detail?: string | null
@@ -4283,6 +4353,7 @@ export type Database = {
           viewer_org_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -4341,6 +4412,7 @@ export type Database = {
           visit_log_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -4409,6 +4481,7 @@ export type Database = {
           visit_log_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -4458,6 +4531,7 @@ export type Database = {
           updated_by: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           released_modules: string[]
           updated_at?: string
@@ -4504,6 +4578,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           counselor_position?: number | null
           created_at?: string
@@ -4579,21 +4654,22 @@ export type Database = {
           created_at: string
           id: string
           name: string
-          settings: Json
+          settings: NonNullable<Json>
           unit_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           name: string
-          settings?: Json
+          settings?: NonNullable<Json>
           unit_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           unit_id?: string | null
         }
         Relationships: [
@@ -4620,6 +4696,7 @@ export type Database = {
           season_schedule: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_name: string
           activity_type: string
@@ -4680,6 +4757,7 @@ export type Database = {
           username: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           failed_count?: number
@@ -4708,6 +4786,141 @@ export type Database = {
           },
         ]
       }
+      zoom_general_link_shares: {
+        Row: {
+          corrected_at: string | null
+          corrected_by: string | null
+          display_name: string | null
+          event_name: string | null
+          general_link_id: string
+          id: string
+          member_id: string | null
+          methods: string[]
+          recipient_kind: string
+          shared_at: string
+          shared_by: string | null
+          ward_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          display_name?: string | null
+          event_name?: string | null
+          general_link_id: string
+          id?: string
+          member_id?: string | null
+          methods?: string[]
+          recipient_kind: string
+          shared_at?: string
+          shared_by?: string | null
+          ward_id: string
+        }
+        Update: {
+          corrected_at?: string | null
+          corrected_by?: string | null
+          display_name?: string | null
+          event_name?: string | null
+          general_link_id?: string
+          id?: string
+          member_id?: string | null
+          methods?: string[]
+          recipient_kind?: string
+          shared_at?: string
+          shared_by?: string | null
+          ward_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zoom_general_link_shares_corrected_by_fkey"
+            columns: ["corrected_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zoom_general_link_shares_general_link_id_ward_id_fkey"
+            columns: ["general_link_id", "ward_id"]
+            isOneToOne: false
+            referencedRelation: "zoom_general_links"
+            referencedColumns: ["id", "ward_id"]
+          },
+          {
+            foreignKeyName: "zoom_general_link_shares_member_id_ward_id_fkey"
+            columns: ["member_id", "ward_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "ward_id"]
+          },
+          {
+            foreignKeyName: "zoom_general_link_shares_shared_by_fkey"
+            columns: ["shared_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zoom_general_link_shares_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zoom_general_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          join_url: string
+          replaced_at: string | null
+          replaced_by: string | null
+          ward_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          join_url: string
+          replaced_at?: string | null
+          replaced_by?: string | null
+          ward_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          join_url?: string
+          replaced_at?: string | null
+          replaced_by?: string | null
+          ward_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zoom_general_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zoom_general_links_replaced_by_fkey"
+            columns: ["replaced_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zoom_general_links_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       zoom_invitees: {
         Row: {
           assigned_by: string | null
@@ -4724,6 +4937,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_by?: string | null
           created_at?: string
@@ -4795,6 +5009,7 @@ export type Database = {
           placeholder_name: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -4845,6 +5060,7 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           audience: string
           created_at?: string
@@ -4905,6 +5121,7 @@ export type Database = {
           user_id: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           registration_id: string
           responded_at?: string
@@ -4946,6 +5163,7 @@ export type Database = {
           updated_by: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_approve?: boolean
           created_at?: string
@@ -4983,7 +5201,7 @@ export type Database = {
       }
       zoom_registrations: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           created_at: string
           decided_at: string | null
           decided_by: string | null
@@ -5006,8 +5224,9 @@ export type Database = {
           updated_at: string
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
-          answers?: Json
+          answers?: NonNullable<Json>
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -5031,7 +5250,7 @@ export type Database = {
           ward_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -5112,6 +5331,7 @@ export type Database = {
           url: string | null
           ward_id: string
         }
+        ComputedFields: never
         Insert: {
           deactivated_at?: string | null
           deactivated_by?: string | null
@@ -5178,6 +5398,7 @@ export type Database = {
           sunday_date: string | null
           ward_name: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       public_sacrament_assignments: {
@@ -5189,6 +5410,7 @@ export type Database = {
           slug: string | null
           sunday_date: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -5202,7 +5424,7 @@ export type Database = {
         Returns: number
       }
       applied_migration_versions: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           version: string
         }[]
@@ -5234,22 +5456,26 @@ export type Database = {
         Args: { p_invitee_id: string; p_ward_id: string }
         Returns: string
       }
-      assigned_unit_ids: { Args: never; Returns: string[] }
+      assigned_unit_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       can_act_in_ward: {
         Args: { target_user: string; target_ward: string }
         Returns: boolean
       }
-      can_view_talks: { Args: never; Returns: boolean }
+      can_view_talks: { Args: Record<PropertyKey, never>; Returns: boolean }
+      clear_zoom_general_link: {
+        Args: { p_actor: string; p_ward_id: string }
+        Returns: boolean
+      }
       composite_user_author_fks: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           constraint_name: string
           table_name: string
         }[]
       }
-      current_org_id: { Args: never; Returns: string }
-      current_user_role: { Args: never; Returns: string }
-      current_ward_id: { Args: never; Returns: string }
+      current_org_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_user_role: { Args: Record<PropertyKey, never>; Returns: string }
+      current_ward_id: { Args: Record<PropertyKey, never>; Returns: string }
       holds_calling_in_current_ward: {
         Args: { target_user: string }
         Returns: boolean
@@ -5258,9 +5484,12 @@ export type Database = {
         Args: { p_calling_id: string; p_position: string }
         Returns: boolean
       }
-      is_active_sacrament_manager: { Args: never; Returns: boolean }
-      is_bishopric: { Args: never; Returns: boolean }
-      is_super_admin: { Args: never; Returns: boolean }
+      is_active_sacrament_manager: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_bishopric: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_visit_companion: {
         Args: { p_appointment_id: string }
         Returns: boolean
@@ -5285,13 +5514,13 @@ export type Database = {
         }[]
       }
       module_release_policies: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           policy_qual: string
           table_name: string
         }[]
       }
-      refresh_goal_status: { Args: never; Returns: number }
+      refresh_goal_status: { Args: Record<PropertyKey, never>; Returns: number }
       remote_link_position_matches: {
         Args: {
           p_counselor_position: number
@@ -5320,7 +5549,7 @@ export type Database = {
         }[]
       }
       session_context: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_ward_id: string
           calling_id: string
@@ -5335,8 +5564,12 @@ export type Database = {
           ward_id: string
         }[]
       }
+      set_zoom_general_link: {
+        Args: { p_actor: string; p_url: string; p_ward_id: string }
+        Returns: string
+      }
       switchable_wards: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           name: string
           unit_id: string
@@ -5344,7 +5577,7 @@ export type Database = {
         }[]
       }
       tables_without_rls: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           table_name: string
         }[]
@@ -5362,7 +5595,10 @@ export type Database = {
         Args: { p_owner_org: string }
         Returns: boolean
       }
-      ward_allows_cross_org_visibility: { Args: never; Returns: boolean }
+      ward_allows_cross_org_visibility: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       ward_module_released: { Args: { p_module: string }; Returns: boolean }
       zoom_registration_form: {
         Args: { p_slug: string }

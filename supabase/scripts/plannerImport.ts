@@ -178,7 +178,7 @@ async function writeDocuments(
       layer: "real",
       collection: document.collection,
       document_id: document.documentId,
-      data: document.data as Json,
+      data: document.data as NonNullable<Json>,
       updated_at: updatedAt,
       updated_by: null,
     }));
@@ -198,9 +198,9 @@ async function writeHistory(supabase: ImportClient, wardId: string, history: His
   const { error } = await supabase.from("planner_history").upsert(
     {
       ward_id: wardId,
-      agenda_rows: history.rows as Json,
-      meetings: history.meetings as Json,
-      conducting: history.conduct as Json,
+      agenda_rows: history.rows as NonNullable<Json>,
+      meetings: history.meetings as NonNullable<Json>,
+      conducting: history.conduct as NonNullable<Json>,
       imported_at: new Date().toISOString(),
     },
     { onConflict: "ward_id" },

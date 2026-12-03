@@ -7,7 +7,9 @@ import {
   InviteeFields,
   type InviteeDraft,
 } from "@/app/(app)/zoom/InviteeFields";
+import { GeneralLinkHandoff } from "@/app/(app)/zoom/GeneralLinkHandoff";
 import { LinkHandoff } from "@/app/(app)/zoom/LinkHandoff";
+import { ChoiceRow } from "@/app/(app)/zoom/ShareRecipientFields";
 import { Button } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/FormError";
 import { Modal } from "@/components/ui/Modal";
@@ -20,6 +22,10 @@ import type { SessionUser } from "@/types/domain";
 // Step 1 is the person; step 2 is the link, handed over with Text it / Share / Show QR. An empty
 // pool still saves the person, as waiting with a to-do on the leader's list (D1, z2c), and step 2
 // says so in a sentence.
+//
+// Once the ward has a general link saved (ITER-071), the window opens on a choice: Their own link (this
+// form, unchanged) or The ward's general link (GeneralLinkHandoff). With none saved there is no choice at
+// all. One Modal with swapped content, never two (defect 100-D1).
 
 export type HandOutResult = {
   invitee: ZoomInvitee;
@@ -49,14 +55,25 @@ export type HandOutModalProps = {
   onSaved: () => void;
   user: SessionUser;
   wardName: string | null;
+  hasGeneralLink: boolean;
 };
 
-export function HandOutModal({ isOpen, onClose, onSaved, user, wardName }: HandOutModalProps) {
+type LinkChoice = "own" | "general";
+
+const LINK_CHOICES = [
+  { value: "own", label: "Their own link" },
+  { value: "general", label: "The ward's general link" },
+] as const;
+
+export function HandOutModal({ isOpen, onClose, onSaved, user, wardName, hasGeneralLink }: HandOutModalProps) {
   const [draft, setDraft] = useState<InviteeDraft>(EMPTY_INVITEE_DRAFT);
   const [personMode, setPersonMode] = useState<"roster" | "typed">("roster");
   const [error, setError] = useState<string | undefined>();
   const [isSaving, setIsSaving] = useState(false);
   const [result, setResult] = useState<HandOutResult | null>(null);
+  const [choice, setChoice] = useState<LinkChoice>("own");
+  const [generalRun, setGeneralRun] = useState(0);
+  const [generalRecorded, setGeneralRecorded] = useState(false);
 
   const giverName = [user.firstName, user.lastName].filter(Boolean).join(" ") || "You";
   const canSave = draft.displayName.trim().length > 0 && !isSaving;
@@ -66,6 +83,10 @@ export function HandOutModal({ isOpen, onClose, onSaved, user, wardName }: HandO
     setPersonMode("roster");
     setError(undefined);
     setResult(null);
+    setChoice("own");
+    setGeneralRun((run) => run + 1);
+    if (generalRecorded) onSaved();
+    setGeneralRecorded(false);
     onClose();
   }
 
@@ -126,36 +147,57 @@ export function HandOutModal({ isOpen, onClose, onSaved, user, wardName }: HandO
           </div>
         </div>
       ) : (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canSave) void save();
-          }}
-        >
-          <InviteeFields
-            idPrefix="zoom-handout"
-            user={user}
-            draft={draft}
-            onChange={setDraft}
-            personMode={personMode}
-            onPersonModeChange={setPersonMode}
-            disabled={isSaving}
-          />
+        <div className="flex flex-col gap-4">
+          {hasGeneralLink ? (
+            <ChoiceRow label="Which link?" options={LINK_CHOICES} value={choice} onChange={setChoice} disabled={isSaving} />
+          ) : null}
+          {hasGeneralLink && choice === "general" ? (
+            <>
+              <GeneralLinkHandoff
+                key={generalRun}
+                user={user}
+                wardName={wardName}
+                onRecorded={() => setGeneralRecorded(true)}
+              />
+              <div className="flex justify-end">
+                <Button variant="secondary" onClick={close}>
+                  Done
+                </Button>
+              </div>
+            </>
+          ) : (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (canSave) void save();
+              }}
+            >
+              <InviteeFields
+                idPrefix="zoom-handout"
+                user={user}
+                draft={draft}
+                onChange={setDraft}
+                personMode={personMode}
+                onPersonModeChange={setPersonMode}
+                disabled={isSaving}
+              />
 
-          <p className="text-sm text-muted">Given by {giverName}</p>
+              <p className="text-sm text-muted">Given by {giverName}</p>
 
-          <FormError message={error} />
+              <FormError message={error} />
 
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={close} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!canSave}>
-              {isSaving ? "Giving…" : "Give link"}
-            </Button>
-          </div>
-        </form>
+              <div className="flex justify-end gap-2">
+                <Button variant="secondary" onClick={close} disabled={isSaving}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={!canSave}>
+                  {isSaving ? "Giving…" : "Give link"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
     </Modal>
   );
