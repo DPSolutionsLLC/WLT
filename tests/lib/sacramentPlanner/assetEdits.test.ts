@@ -70,7 +70,8 @@ describe("the Sacrament Planner's edited assets", () => {
 
   it("places every ticked person with one write (G2)", () => {
     expect(BODY).toContain('id="bulkPlace"');
-    expect(functionBody("placeMany")).toContain("placeIntoSlots(");
+    expect(functionBody("placeOnSunday")).toContain("placeIntoSlots(");
+    expect(functionBody("placeMany")).toContain("placeOnSunday(");
   });
 
   it("starts a Fast & Testimony Sunday with no empty speaker slots (G3)", () => {
@@ -79,7 +80,7 @@ describe("the Sacrament Planner's edited assets", () => {
 
   it("uses one placement rule for Pray About and Who's Next, warning when full (G4)", () => {
     expect(functionBody("placeConsider")).toContain("placeIntoSlots(");
-    expect(functionBody("placeMany")).toContain('"warn"');
+    expect(functionBody("placeOnSunday")).toContain('"warn"');
   });
 
   it("refuses call actions on a Sunday that has locked (G5)", () => {
@@ -124,6 +125,18 @@ describe("the Sacrament Planner's edited assets", () => {
   it("does not mark a program sent before this release as changed (H2)", () => {
     expect(functionBody("msgState")).toContain("msgSig(kind, s, legacyHonor)");
     expect(functionBody("markMsgSent")).not.toContain("legacyHonor");
+  });
+
+  it("places one person from their window through the batch writer, without touching the tick boxes (H3)", () => {
+    expect(functionBody("personForm")).toContain("data-placeperson=");
+    expect(BODY).toContain("await placeOnSunday([n], draft.kind,");
+    expect(functionBody("placeOnSunday")).not.toContain("state.selected");
+    expect(functionBody("placeOnSunday")).not.toContain("bulkTopic");
+  });
+
+  it("draws the person window from what has been chosen in it, and forgets it when it closes (H3)", () => {
+    expect(functionBody("personForm")).toContain("draftFor(name)");
+    expect(functionBody("renderDue")).toContain("state.personDraft.name !== state.open");
   });
 
   it("keeps the slot-rules markers exactly once each", () => {

@@ -228,7 +228,7 @@ const isPerson = r => ROLES.includes(r);
 const rows = DATA.rows.map(r => ({id:r[0],date:r[1],type:r[2],role:r[3],printed:r[4],auto:r[5],status:r[6],note:r[7],key:r[8],file:r[9]}));
 const ward = DATA.ward.map(w => ({name:w[0],age:w[1],gender:w[2],phone:w[3]||"",phoneVia:w[4]||"",email:w[5]||""}));
 
-const state = { goesBy:{}, names:{}, ask:{date:"", sel:new Set()}, fu:{date:"", sel:new Set(), sig:""}, fold:{plan:{}, calls:{}, pray:{}, follow:{}}, show:{prayers:true, speakers:true, music:true}, contacts:null, msgKind:"music", band:"", deferrals:{}, holds:{}, considers:{}, bishopric:null, rotation:null, me:"", meChosen:false, selected:new Set(),
+const state = { goesBy:{}, names:{}, personDraft:null, ask:{date:"", sel:new Set()}, fu:{date:"", sel:new Set(), sig:""}, fold:{plan:{}, calls:{}, pray:{}, follow:{}}, show:{prayers:true, speakers:true, music:true}, contacts:null, msgKind:"music", band:"", deferrals:{}, holds:{}, considers:{}, bishopric:null, rotation:null, me:"", meChosen:false, selected:new Set(),
   nameFixes:{}, rowFixes:{}, added:{}, marks:{}, sundays:{}, extraDates:new Set(), dirty:new Set(),
   owners:{pray:null, plan:null, calls:null}, declining:null,
   bulkFolded:false, prayNote:{}, prayDate:{}, fillOpen:new Set(), monthView:null, callsPast:{on:false, from:"", to:"", sort:"desc", q:""},
@@ -705,6 +705,7 @@ function renderDue(){
     return show === "marked" ? isMarked(x.p.name) : show === "unsched" ? !x.s.next.length : true;
   }).sort(dueSorter(m));
   renderDueMeta(list.length);
+  if (state.personDraft && state.personDraft.name !== state.open) state.personDraft = null;
   let modalPerson = null;
   const html = [], considering = new Set(Object.values(state.considers).filter(c => c.owner === state.me).map(c => c.name));
   list.forEach(({p,s,key}, i) => {
@@ -718,7 +719,7 @@ function renderDue(){
     if (state.open === p.name) {
       const hist = s.items.length ? `<div class="hist">${s.items.slice().reverse().map(it => `<span>${dateBtn(it.date,p.name)}</span><span class="role ${isPrayer(it.role)?'p':''}">${esc(it.role)}</span><span class="dim">${esc(it.printed)}</span>`).join("")}</div>` : '<span class="dim">No talks or prayers logged.</span>';
       const dst = deferState(p.name), h = holdState(p.name);
-      const prayForm = h ? "" : `<div class="dact"><select data-pkind="${esc(p.name)}"><option value="talk">A talk</option><option value="prayer">A prayer</option></select><select data-pwhen="${esc(p.name)}">${whenOptions(defaultWhen())}</select><input type="text" data-ptopic="${esc(p.name)}" placeholder="Topic idea (optional)"><button class="btn small primary" data-consider1="${esc(p.name)}" ${dis()}>Add to Pray About</button></div>`;
+      const prayForm = h ? "" : personForm(p.name);
       const prayDef = dst ? `<button class="btn small" data-praydef="${esc(p.name)}" title="Add them to your Pray About list to ponder how to help them, not to give a talk or prayer" ${dis()}>Pray about this deferral</button>` : "";
       const prop = dst && dst.kind === "pending" ? [...(dst.d.log || [])].reverse().find(l => l.action === "Proposed deferral") : null;
       const deferBox = h ? `<p class="note">On the do-not-ask list until ${fmt(h.until)}.</p>` :
@@ -738,6 +739,23 @@ function renderDue(){
   $("dueBody").innerHTML = html.join("") || `<tr><td colspan="11" class="dim">No one matches.</td></tr>`;
   personModal(modalPerson);
   renderBulk();
+}
+// What's been chosen in the open person's form. Every realtime update rebuilds that form, so it is drawn from here.
+const draftFor = name => state.personDraft && state.personDraft.name === name ? state.personDraft : {name, kind:"talk", when:defaultWhen(), topic:"", note:""};
+function placeHint(draft){ return draft.note || (draft.when.startsWith("d:") ? "" : "Pick one Sunday under When to place them directly."); }
+function personForm(name){
+  const draft = draftFor(name), hint = placeHint(draft), kind = (value, label) => `<option value="${value}" ${draft.kind === value ? "selected" : ""}>${label}</option>`;
+  return `<div class="dact"><select data-pkind="${esc(name)}" aria-label="Talk or prayer">${kind("talk", "A talk")}${kind("prayer", "A prayer")}</select><select data-pwhen="${esc(name)}" aria-label="When">${whenOptions(draft.when)}</select><input type="text" data-ptopic="${esc(name)}" value="${esc(draft.topic)}" placeholder="Topic idea (optional)">
+    <span class="placebtns"><button class="btn small primary" data-consider1="${esc(name)}" ${dis()}>Add to Pray About</button><button class="btn small" data-placeperson="${esc(name)}" ${state.canWrite && draft.when.startsWith("d:") ? "" : "disabled"}>Place on Sunday</button></span>
+    <p class="note placehint" ${draft.note ? 'role="alert"' : ""} ${hint ? "" : "hidden"}>${esc(hint)}</p></div>`;
+}
+function readPersonDraft(box){ const v = sel => box.querySelector(sel).value; return {name: box.querySelector("[data-placeperson]").dataset.placeperson, kind: v("[data-pkind]"), when: v("[data-pwhen]"), topic: v("[data-ptopic]"), note:""}; }
+function editPersonDraft(t){ const box = t.closest(".dact"); state.personDraft = readPersonDraft(box); renderPersonPlace(box); }
+function renderPersonPlace(box){
+  const button = box.querySelector("[data-placeperson]"), hint = box.querySelector(".placehint"), draft = draftFor(button.dataset.placeperson), text = placeHint(draft);
+  button.disabled = !state.canWrite || !draft.when.startsWith("d:");
+  hint.hidden = !text; hint.textContent = text;
+  if (draft.note) hint.setAttribute("role", "alert"); else hint.removeAttribute("role");
 }
 // on a phone, a person's details open in a sheet over the list instead of inside it
 function personModal(m){
@@ -1353,25 +1371,32 @@ function selectedInListOrder(){
   const shown = [...document.querySelectorAll("#dueBody input[data-sel]")].map(i => i.dataset.sel).filter(n => state.selected.has(n));
   return [...shown, ...[...state.selected].filter(n => !shown.includes(n))];
 }
-const SKIP_WHY = {already: date => `already on ${fmtShort(date)}`, prayersFull: () => "both prayers are filled", talksFull: () => "no open speaking slot"};
+const SKIP_WHY = {already: date => `already on ${fmtShort(date)}`, prayersFull: () => "both prayers are filled", talksFull: () => "no open speaking slot", hold: () => "on the do-not-ask list"};
+const SKIP_SENTENCE = {already: date => `Already on ${fmtShort(date)}.`, prayersFull: date => `Both prayers are filled on ${fmtShort(date)}.`, talksFull: date => `No open speaking slot on ${fmtShort(date)}. Add one on the Sunday first.`, hold: () => "On the do-not-ask list."};
 // One Sunday document with every placement applied, written once: one write is one Undo step, and a
 // loop of single writes would let each one overwrite the last before the realtime copy caught up.
-async function placeMany(names, kind, date, topic){
-  if (!needMe()) return;
-  if (unsavedSunday(date)) { toast(`${fmt(date)} has unsaved edits on the Sundays tab. Save or discard them there first, then place them.`); return; }
-  if (DATA.meetings[date]) { toast("That Sunday is already in the agenda history"); return; }
+async function placeOnSunday(names, kind, date, topic){
+  const refuse = (why, shown = why) => { toast(shown); return {placed:[], skipped:[], why}; };
+  if (!needMe()) return {placed:[], skipped:[], why:"Pick who you are at the top first."};
+  if (unsavedSunday(date)) return refuse(`${fmt(date)} has unsaved edits on the Sundays tab. Save or discard them there first.`, `${fmt(date)} has unsaved edits on the Sundays tab. Save or discard them there first, then place them.`);
+  if (DATA.meetings[date]) return refuse("That Sunday is already in the agenda history.");
   const s = JSON.parse(JSON.stringify(state.sundays[date] || blankSunday(date)));
   let slots = s.slots; const placed = [], skipped = [];
   for (const name of names) {
-    if (holdState(name)) { skipped.push({name, why:"on the do-not-ask list"}); continue; }
+    if (holdState(name)) { skipped.push({name, reason:"hold"}); continue; }
     const r = placeIntoSlots(slots, name, kind, kind === "talk" ? topic : "", "warn");
     if (r.ok) { slots = r.slots; placed.push(name); }
-    else skipped.push({name, why: SKIP_WHY[r.reason](date), full: r.reason === "talksFull"});
+    else skipped.push({name, reason: r.reason});
   }
-  const skipText = skipped.length ? ` · Skipped: ${skipped.map(x => `${shownName(x.name)} (${x.why})`).join(", ")}${skipped.some(x => x.full) ? ". Add speaking slots on the Sunday, or use + on a Pray About card." : ""}` : "";
-  if (!placed.length) { toast(`Nobody was placed on ${fmtShort(date)}${skipText}`); return; }
+  const skipText = skipped.length ? ` · Skipped: ${skipped.map(x => `${shownName(x.name)} (${SKIP_WHY[x.reason](date)})`).join(", ")}${skipped.some(x => x.reason === "talksFull") ? ". Add speaking slots on the Sunday, or use + on a Pray About card." : ""}` : "";
+  if (!placed.length) { toast(`Nobody was placed on ${fmtShort(date)}${skipText}`); return {placed, skipped}; }
   s.slots = slots; s.owner = ownerOf(date);
-  if (!(await write(db => db.collection("sundays").doc(date).set(s), `${placed.length} penciled in on ${fmtShort(date)}${skipText}`))) return;
+  if (!(await write(db => db.collection("sundays").doc(date).set(s), `${placed.length} penciled in on ${fmtShort(date)}${skipText}`))) return {placed:[], skipped, why:"Couldn't save. Try again."};
+  return {placed, skipped};
+}
+async function placeMany(names, kind, date, topic){
+  const {placed, skipped} = await placeOnSunday(names, kind, date, topic);
+  if (!placed.length) return;
   for (const n of placed) state.selected.delete(n);
   if (!skipped.length) $("bulkTopic").value = "";
   renderDue();
@@ -2281,6 +2306,13 @@ document.addEventListener("click", async e => {
     toast(r === "dup" ? `${shownName(n)} is already on your Pray About list` : r ? `${shownName(n)} added to Pray About` : "");
     if (r && r !== "dup" && state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } }  // done with them: close the details
     return; }
+  if (d.placeperson) { if (!needMe()) return; const n = d.placeperson, draft = readPersonDraft(t.closest(".dact")); if (!draft.when.startsWith("d:")) return;
+    t.disabled = true; const r = await placeOnSunday([n], draft.kind, draft.when.slice(2), draft.topic.trim());
+    if (state.open !== n) return;
+    if (r.placed.length) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } return; }
+    state.personDraft = {...draft, note: r.why || SKIP_SENTENCE[r.skipped[0].reason](draft.when.slice(2))};
+    const now = document.querySelector("#dueBody [data-placeperson], #personModal [data-placeperson]"); if (now) renderPersonPlace(now.closest(".dact"));
+    return; }
   if (d.praydef) { if (!needMe()) return; const n = d.praydef, r = await addConsider(n, "deferral", defaultWhen(), "");
     toast(r === "dup" ? `${shownName(n)}'s deferral is already on your Pray About list` : r ? `${shownName(n)} added to Pray About, for their deferral` : "");
     if (r && r !== "dup" && state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } } return; }
@@ -2502,6 +2534,7 @@ document.addEventListener("input", e => {
   if (t.dataset.sname !== undefined) { const cb = t.closest(".srow").querySelector("[data-clrname]"); if (cb) cb.hidden = !t.value.trim(); }
   if (t.dataset.sname !== undefined) { const row = t.closest(".srow"), g = row && row.querySelector("[data-gby]"); if (g && !g.querySelector(".gbyform")) g.innerHTML = gbyHtml(t.value.trim()); }
   if (t.id === "tSearch") renderTopics();
+  if (t.dataset.ptopic !== undefined) editPersonDraft(t);
   if (t.dataset.sharedtopic !== undefined) { for (const i of t.closest(".pcard").querySelectorAll("[data-stopic]")) { i.value = t.value; const row = i.closest(".srow"), box = row.querySelector("[data-near]"); if (box) box.innerHTML = nearHtml(t.value.trim(), row.dataset.sid, row.closest(".pcard").dataset.date); } }
 });
 document.addEventListener("change", async e => {
@@ -2516,6 +2549,7 @@ document.addEventListener("change", async e => {
     if (was !== isTest()) { state.owners = {pray:null, plan:null, calls:null}; startData(); toast(isTest() ? "Test user: practice mode. Nothing you do touches the real records." : "Back to the real records"); } else renderAll(); }
   if (t.id === "recSel") { if (t.value) openTab(t.value); else openTab(state.tab); }
   if (t.id === "bulkWhen") renderBulkPlace();
+  if (t.dataset.pkind !== undefined || t.dataset.pwhen !== undefined) editPersonDraft(t);
   if (t.dataset.placedate !== undefined) { const card = t.closest("[data-cid]"), c = card && state.considers[card.dataset.cid]; if (!c) return;
     state.prayDate[c.id] = t.value; delete state.prayNote[c.id]; const fl = card.querySelector("[data-fillline]"); if (fl) fl.outerHTML = fillLineHtml(c, t.value); }
   if (t.dataset.conduct !== undefined || t.dataset.type !== undefined) { const card = t.closest(".pcard"); if (card) card.querySelector(".metabtn").innerHTML = metaText(card.querySelector("[data-conduct]").value, card.querySelector("[data-type]").value, card.dataset.date); }
