@@ -1,7 +1,9 @@
 # ITER-064: Missionaries in the Sacrament Planner
 
 **Type:** Feature
-**Status:** In Progress
+**Status:** Completed
+**Completed:** 2026-12-03
+**Commit:** 7724bd7
 **Plan:** plans/sacrament-planner-missionaries.md
 **Created:** 2026-11-16
 

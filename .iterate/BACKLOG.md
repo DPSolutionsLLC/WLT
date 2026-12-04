@@ -93,9 +93,7 @@ or the messages it writes to them._
 - ITER-061 — _completed 2026-12-02 (e043785)_
 - ITER-062 — _completed 2026-12-02 (50f62c8)_
   _Answered in the plan: Fast Sunday and Stake Conference rows name their type and count only what they hold._
-- [ ] ITER-064 — Missionaries in the Sacrament Planner → [scope](.iterate/scopes/ITER-064.md) | [plan](plans/sacrament-planner-missionaries.md)
-  _Added 2026-11-16. Larger than the other two: new stored data (missionary units), a unit row on
-  Who's Next, and Elder/Sister on the program. If it makes the group too big, plan it on its own._
+- ITER-064 — _completed 2026-12-03 (7724bd7)_
 - ITER-065 — _completed 2026-12-02 (7acb162)_
   _Added 2026-11-16. Shares the program's name/honorific logic with ITER-064; plan them to agree._
 - ITER-066 — _completed 2026-12-02 (ccc83ca)_
@@ -394,6 +392,7 @@ _Items that need testing or further exploration before scoping. Each entry shoul
 
 ## Completed
 
+- [x] ITER-064 — Missionaries in the Sacrament Planner _(completed 2026-12-03, 7724bd7 — GROUP-06 H5, individual missionaries active/inactive rather than the scoped companionship units; companions grouped on Who's Next, one shared phone, Elder/Sister printed. Walked by Claude as scenario 109; Make active wiping an area from an empty box (109-D1) fixed. A printed program and a text to the real phone are the user's to test)_
 - [x] ITER-071 — Share the ward's general Zoom link from the Invitees tab _(completed 2026-12-03, e393291 — walked by Claude as scenario 108; the printed-PNG scan and real-phone fit are the user's to test)_
 - [x] ITER-067 — Save a Zoom QR code as a PNG, and general invites with a ready-made message _(completed 2026-12-03, e393291 — an event invite hands out the general link)_
 - [x] ITER-066 — Messages window: tabs that fit on a phone, references grouped with their links _(completed 2026-12-02, ccc83ca — GROUP-06 H1)_

@@ -2,7 +2,7 @@
 id: sacrament-planner-missionaries
 type: feature
 iter: [ITER-064]
-commits: []
+commits: ["7724bd7"]
 date: 2026-12-03
 files:
   - lib/sacramentPlanner/assets/body.html
