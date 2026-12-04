@@ -27,6 +27,10 @@ export type SlotFill = {
   people: { role: string; name: string; status: string }[];
 };
 
+export type MissionaryRecord = { name: string; title: string; last: string; first?: string; area?: string; active: boolean };
+export type MissionaryClash = { kind: "none" } | { kind: "inactive" | "active"; record: MissionaryRecord };
+type MissionaryLike = { name: string; area?: string; active: boolean };
+
 export type SundaySummary = { label: string; counts: { what: string; filled: number; total: number }[] };
 
 export type PlannerSlotRules = {
@@ -54,6 +58,12 @@ export type PlannerSlotRules = {
   middleInitial(key: string): string;
   nameMap(people: { name: string; goesBy: string }[]): Record<string, { shown: string; printed: string }>;
   refGroups(refs?: { url?: string; label?: string }[]): string[];
+  missionaryKey(title: string, last: string, first?: string): string;
+  missionaryPrinted(record: { title: string; last: string }): string;
+  areaKey(area?: string): string;
+  companionsOf(name: string, missionaries: MissionaryLike[]): string[];
+  groupCompanions(names: string[], missionaries: MissionaryLike[]): string[];
+  findMissionaryClash(title: string, last: string, first: string, records: MissionaryRecord[]): MissionaryClash;
 };
 
 export const SLOT_RULES_START = "// ---------- slot rules (read by tests/helpers/plannerSlotRules.ts) ----------";
@@ -78,6 +88,12 @@ const RULE_NAMES: (keyof PlannerSlotRules)[] = [
   "middleInitial",
   "nameMap",
   "refGroups",
+  "missionaryKey",
+  "missionaryPrinted",
+  "areaKey",
+  "companionsOf",
+  "groupCompanions",
+  "findMissionaryClash",
 ];
 
 export function readPlannerBody(): string {

@@ -93,7 +93,7 @@ or the messages it writes to them._
 - ITER-061 — _completed 2026-12-02 (e043785)_
 - ITER-062 — _completed 2026-12-02 (50f62c8)_
   _Answered in the plan: Fast Sunday and Stake Conference rows name their type and count only what they hold._
-- [ ] ITER-064 — Missionaries in the Sacrament Planner → [scope](.iterate/scopes/ITER-064.md)
+- [ ] ITER-064 — Missionaries in the Sacrament Planner → [scope](.iterate/scopes/ITER-064.md) | [plan](plans/sacrament-planner-missionaries.md)
   _Added 2026-11-16. Larger than the other two: new stored data (missionary units), a unit row on
   Who's Next, and Elder/Sister on the program. If it makes the group too big, plan it on its own._
 - ITER-065 — _completed 2026-12-02 (7acb162)_

@@ -1,6 +1,6 @@
 {
   "generatedFrom": "testing/scenarios",
-  "scenarioCount": 107,
+  "scenarioCount": 108,
   "scenarios": [
     {
       "id": "admin:scenario-067-asking-for-a-permission",
@@ -2618,6 +2618,41 @@
         "The Sunday list feels right on a real phone"
       ],
       "seedCommand": "npm run seed -- talks/scenario-107-planner-refinements-2"
+    },
+    {
+      "id": "talks:scenario-109-planner-missionaries",
+      "path": "talks/scenario-109-planner-missionaries",
+      "name": "Missionaries in the Sacrament Planner",
+      "scope": "ITER-064",
+      "part": 1,
+      "tags": [
+        "full",
+        "sacrament",
+        "planner",
+        "missionaries",
+        "phone"
+      ],
+      "prerequisites": "migration 093 applied",
+      "purpose": "Proves edit H5 (ITER-064, plan `plans/sacrament-planner-missionaries.md`): the bishopric records\nfull-time missionaries on People & bishopric, picks active ones for talks and prayers like anyone\nelse, sees companions together on Who's Next, reaches them on one shared phone number, and prints\nthem as **Elder** / **Sister** on the program. The companion and name rules are unit-tested; the\nwiring is not, because the Planner is one HTML document in an iframe no component test renders.",
+      "checklist": [
+        "Sister Kim and Sister Lee appear together on Who's Next with a \"Missionary\" chip and a \"with …\" line; Elder Park does not appear anywhere but People & bishopric and History (where his S3 talk is under his name)",
+        "Searching \"missionary\", \"kim\" and \"sister kim\" finds Sister Kim; \"north\" finds Elder Park once he is active again",
+        "Adding \"Elder Park\" offers **Make active**; accepting brings him back on Who's Next with his past talk counted, and creates no second record (read `planner_documents` back: one `people` row named \"Elder Park\")",
+        "Adding \"Sister Kim\" again is refused with a sentence and writes nothing",
+        "From Sister Kim's window, with \"Add Sister Lee as well\" ticked, **Place on Sunday** on S1 fills both talks in one save; one Undo removes both",
+        "On S2 (one open slot) Sister Lee is skipped and named in the toast; Sister Kim is placed and the window closes",
+        "Ticking only Sister Kim in the list shows \"Sister Kim serves with Sister Lee.\" and \"Tick Sister Lee too\", and the button ticks her",
+        "S1's program and the exec-sec message read \"Sister Kim\" and \"Sister Lee\"; the follow-up greets \"Sister Kim and Sister Lee\"; the contact cards show 307-555-0199",
+        "Do Not Ask refuses Sister Kim with \"Do Not Ask isn't used for missionaries…\" and writes nothing; the person window shows no hold control",
+        "Saving Message recipients leaves `missionaryPhone` on `settings/contacts` (read it back)",
+        "S4 still reads \"✓ Exec sec sent\", not \"changed since sent\", and opening the page changes no stored document",
+        "Marking Sister Lee inactive while the counselor has Who's Next open removes her there without a reload; she stays dimmed on People & bishopric with **Make active**, and her talk stays in History",
+        "There is no **Remove** button on any missionary row",
+        "No horizontal overflow at 375px, in light and in dark",
+        "A real program printed with missionaries on it reads right",
+        "A text sent to the real missionary phone from a phone"
+      ],
+      "seedCommand": "npm run seed -- talks/scenario-109-planner-missionaries"
     },
     {
       "id": "todos:scenario-075-a-todo-that-became-a-project",

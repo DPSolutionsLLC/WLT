@@ -1,8 +1,13 @@
 # ITER-064: Missionaries in the Sacrament Planner
 
 **Type:** Feature
-**Status:** Backlogged
+**Status:** In Progress
+**Plan:** plans/sacrament-planner-missionaries.md
 **Created:** 2026-11-16
+
+> **Model changed at planning (2026-12-03):** individual missionaries marked active/inactive, ranked
+> per person and grouped visually with companions, one shared phone, ★ and deferral but no Do Not
+> Ask. The companionship-unit model below is NOT built. See the plan's D1–D7.
 
 ## Summary
 Let the bishopric record the ward's current full-time missionaries in the Planner as **missionary

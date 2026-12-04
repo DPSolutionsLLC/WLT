@@ -453,3 +453,15 @@ button.whensum{text-decoration:underline;text-decoration-color:var(--line);text-
 .mvact{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .callrec{font-size:12.5px}
 .crow.ro .name{margin-bottom:2px}
+/* Missionaries (H5) */
+.missionform{padding:6px 14px 10px}
+.missionform .missionhint{flex-basis:100%;margin:0}
+.missionconfirm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--accent-soft);border-radius:var(--r);padding:8px 12px}
+.missionconfirm[hidden]{display:none}
+.missiontable tr.inactive td{opacity:.6}
+.missiontable .placebtns{display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.companions{font-size:12.5px;font-weight:400;margin-top:2px}
+.companionpick{display:flex;flex-wrap:wrap;gap:6px 14px;flex-basis:100%}
+.companionbox{display:inline-flex;gap:6px;align-items:center;font-size:13.5px;cursor:pointer}
+.bulkcompanion{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13.5px}
+.bulkcompanion[hidden]{display:none}

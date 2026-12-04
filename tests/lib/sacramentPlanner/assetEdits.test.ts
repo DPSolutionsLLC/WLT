@@ -134,7 +134,7 @@ describe("the Sacrament Planner's edited assets", () => {
 
   it("places one person from their window through the batch writer, without touching the tick boxes (H3)", () => {
     expect(functionBody("personForm")).toContain("data-placeperson=");
-    expect(BODY).toContain("await placeOnSunday([n], draft.kind,");
+    expect(BODY).toContain("await placeOnSunday([n, ...draft.with.filter(isPickable)], draft.kind,");
     expect(functionBody("placeOnSunday")).not.toContain("state.selected");
     expect(functionBody("placeOnSunday")).not.toContain("bulkTopic");
   });
@@ -171,6 +171,62 @@ describe("the Sacrament Planner's edited assets", () => {
     const guard = BODY.indexOf('if (e.key === "Escape" && document.querySelector("dialog[open]")) return;');
     expect(guard).toBeGreaterThan(-1);
     expect(guard).toBeLessThan(BODY.indexOf('if (e.key === "Escape" && $("personModal")'));
+  });
+
+  // ITER-064 (plans/sacrament-planner-missionaries.md), edit H5.
+  it("prints a missionary as Elder or Sister and leaves the pre-release signature alone (H5)", () => {
+    expect(BODY).toMatch(/function honor\(name\)\{ const p = personByName\(name\); if \(p && p\.missionary\) return missionaryPrinted\(p\);/);
+    expect(functionBody("legacyHonor")).not.toContain("missionary");
+    const fnameOf = BODY.split("\n").find((line) => line.startsWith("const fnameOf = "));
+    expect(fnameOf).toContain("missionaryPrinted(");
+  });
+
+  it("knows every missionary for history but offers only active ones to pick (H5)", () => {
+    expect(BODY).toContain("const personByName = n => everyone().find(");
+    expect(functionBody("rebuildNames")).toContain("nameMap(everyone()");
+    expect(functionBody("allPeople")).toContain("everyone().filter(p => !(p.missionary && !p.active))");
+    expect(functionBody("savePlan")).toContain("isPickable(sl.name)");
+    expect(functionBody("doSwap")).toContain("isPickable(name)");
+  });
+
+  it("finds a missionary by the word 'missionary' and by area (H5)", () => {
+    const nameHit = BODY.split("\n").find((line) => line.startsWith("const nameHit = "));
+    expect(nameHit).toContain("...missionaryTerms(n)");
+    expect(BODY).toMatch(/const missionaryTerms = [^\n]*"missionary", m\.area/);
+  });
+
+  it("keeps the missionary phone when either contacts form saves (H5, A5)", () => {
+    expect(BODY).toContain("const c = {...contacts(), musicCoordinator: v(\"[data-cmusic]\"),");
+    expect(BODY).toMatch(/if \(f\.id === "msgContactForm"\) \{\n[^\n]*base = \{\.\.\.contacts\(\)\}/);
+    expect(BODY).toContain("const c = {...contacts(), missionaryPhone:");
+  });
+
+  it("has a Missionaries section, and never offers Remove for a missionary (H5)", () => {
+    expect(BODY).toContain('<form id="missionaryForm"');
+    expect(BODY).toContain('<form id="missionaryPhoneForm"');
+    expect(functionBody("renderPeople")).toContain("p.added && !p.missionary");
+    expect(functionBody("renderMissionaries")).not.toContain("data-remove");
+    expect(BODY).toMatch(/if \(d\.remove\) \{ if \(state\.added\[d\.remove\] && state\.added\[d\.remove\]\.missionary\)/);
+  });
+
+  it("keeps a returning missionary's stored area when the Area box is left empty (H5, defect 109-D1)", () => {
+    expect(functionBody("addMissionary")).toContain("state.missionConfirm = {docId: clash.record.docId, area: area || undefined}");
+    expect(BODY).toContain("area === undefined ? {active:true} : {active:true, area}");
+  });
+
+  it("seats companions together on Who's Next and offers the companion when picking one (H5)", () => {
+    expect(functionBody("renderDue")).toContain("groupCompanions(sorted.map(x => x.p.name), missionaries())");
+    expect(functionBody("personForm")).toContain("companionBoxes(name, draft)");
+    expect(functionBody("companionBoxes")).toContain("data-pcompanion=");
+    expect(functionBody("readPersonDraft")).toContain("[data-pcompanion]:checked");
+    expect(functionBody("renderBulk")).toContain("renderBulkCompanion()");
+  });
+
+  it("refuses Do Not Ask for a missionary before anything is written (H5)", () => {
+    const holdForm = BODY.slice(BODY.indexOf('if (f.id === "holdForm")'), BODY.indexOf('if (f.id === "bishForm")'));
+    const refusal = holdForm.indexOf("if (isMissionary(name)) { toast(\"Do Not Ask isn't used for missionaries.");
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(holdForm.indexOf('collection("holds")'));
   });
 
   it("keeps the slot-rules markers exactly once each", () => {

@@ -690,9 +690,12 @@ entry below contradicts one of these, **these win**.
 **And one rule that did NOT move, because the prototype gets it wrong:** every date formatter
 names its zone. See rule 12. This is the single most dangerous thing to port.
 
-- **Local vs hosted database — DECIDED: hosted.** There is no local Docker stack. The dev
-  machine is Windows 11 Home with 2 cores, 7.7 GB RAM, and ~10 GB free disk — not enough
-  for Docker Desktop plus the ten containers `supabase start` runs. All `db:*` scripts
+- **Local vs hosted database — DECIDED: hosted.** There is no local Docker stack. The decision
+  was made on a dev machine with 2 cores, 7.7 GB RAM and ~10 GB free disk — not enough for
+  Docker Desktop plus the ten containers `supabase start` runs. **The machine has since been
+  upgraded (2026-12-03: Windows 11 Pro, 16 logical cores, ~32 GB RAM)**, so hardware no longer
+  rules a local stack out, but the decision stands until the user revisits it. Run independent
+  long jobs (the full suite, `npm run build`, lint) in parallel. All `db:*` scripts
   target the linked hosted project `WLT` (`dtlvpeqirajfbqaydcgr`) via `--linked`. Do not
   re-propose `supabase start` or add `db:start`/`db:stop` back. Consequences: `npm run
   db:reset` **wipes the hosted database**, and RLS tests run over the network against a
@@ -1726,7 +1729,12 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   `plans/sacrament-planner-refinements-2.md`: **a person's stored key is the ward-list name, and only
   `shownName()` / `printedName()` decide what is displayed** (typing fields and the CSV keep the key);
   and **a Sunday picker is a hidden select plus the one list in `openWhenPick()`, whose counts come
-  from `slotsNow()` like the fill line's**. **Rule 12:** the Planner renders only in the browser, on the device's date; no
+  from `slotsNow()` like the fill line's**. ITER-064 (2026-12-03) added H5, listed in
+  `plans/sacrament-planner-missionaries.md`: **a missionary is an Added person with
+  `missionary: true`, keyed `"Elder Smith"`, never deleted, only made inactive**; **`allPeople()` is
+  who can be picked now and `everyone()` is who the Planner has ever known** — a new reader of names
+  for history must use `everyone()`; and **the missionary phone lives on `settings/contacts`, and
+  every save of that document spreads the current one first**. **Rule 12:** the Planner renders only in the browser, on the device's date; no
   server path runs Planner code. If a rebuild moves any of it into a Server Component, its date
   math must be redone in the ward's zone. **Later, names → member ids:** a
   `planner_name_links (ward_id, planner_name, member_id)` table filled from the member-list

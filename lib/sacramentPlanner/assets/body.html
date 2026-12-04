@@ -56,6 +56,7 @@
           <div class="field"><span>When</span><select id="bulkWhen" hidden></select><button type="button" class="btn whenbtn" data-whenpick="#bulkWhen" data-whenname="When" aria-haspopup="dialog"></button></div>
           <label class="field" style="flex:1 1 180px"><span>Topic idea (optional)</span><input type="text" id="bulkTopic"></label>
         </div>
+        <div class="bulkcompanion" id="bulkCompanion" hidden></div>
         <button class="btn" id="bulkPlace" aria-label="Place on Sunday">Place<span class="bulklong"> on Sunday</span></button>
         <button class="btn primary" id="bulkConsider" aria-label="Add to Pray About"><span class="bulklong">Add to </span>Pray About</button>
         <div class="bulkmore">
@@ -176,6 +177,19 @@
       <div class="sec"><h2>Monthly rotation</h2><span class="dim" style="font-size:13px">Decides whose month each Sunday belongs to</span></div>
       <form id="rotForm" class="rot"></form>
       <div id="rotExc" class="rotexc"></div>
+      <div class="sec"><h2>Missionaries</h2><span class="dim" style="font-size:13px">Full-time missionaries serving in the ward. Only active missionaries show on Who's Next and in name pickers.</span></div>
+      <form id="missionaryPhoneForm" class="addform missionform"><label class="field"><span>Missionary phone</span><input type="text" data-mphone style="width:160px" placeholder="Used for every missionary"></label><button class="btn small primary" type="submit" id="missionaryPhoneSave">Save</button></form>
+      <form id="missionaryForm" class="addform missionform">
+        <label class="field"><span>Title</span><select data-mtitlesel><option>Elder</option><option>Sister</option></select></label>
+        <label class="field" style="flex:1 1 140px"><span>Last name</span><input type="text" data-mlast required autocomplete="off"></label>
+        <label class="field" style="flex:1 1 140px"><span>First name (optional)</span><input type="text" data-mfirst autocomplete="off" title="Only needed to tell two missionaries with the same name apart"></label>
+        <label class="field" style="flex:1 1 120px"><span>Area (optional)</span><input type="text" data-marea list="missionaryAreas" autocomplete="off"></label>
+        <button class="btn primary" type="submit" id="missionaryAdd">Add missionary</button>
+        <p class="note missionhint">First name is only needed to tell two missionaries with the same name apart. Missionaries in the same area are shown together as companions.</p>
+        <div class="missionconfirm" id="missionaryConfirm" hidden></div>
+      </form>
+      <datalist id="missionaryAreas"></datalist>
+      <table class="missiontable"><thead><tr><th>Name</th><th>Area</th><th class="num">Talks</th><th class="num">Prayers</th><th></th></tr></thead><tbody id="missionaryBody"></tbody></table>
       <div class="sec"><h2>Added people</h2><span class="dim" style="font-size:13px">Show up in every name picker and on Who's Next</span></div>
       <table><thead><tr><th>Name</th><th class="num">Age</th><th>Phone</th><th class="num">Talks</th><th class="num">Prayers</th><th></th></tr></thead><tbody id="addedBody"></tbody></table>
       <div class="sec"><h2>Ward list</h2></div>
@@ -234,7 +248,7 @@ const state = { goesBy:{}, names:{}, personDraft:null, whenPick:"", sunPeek:"", 
   nameFixes:{}, rowFixes:{}, added:{}, marks:{}, sundays:{}, extraDates:new Set(), dirty:new Set(),
   owners:{pray:null, plan:null, calls:null}, declining:null,
   bulkFolded:false, prayNote:{}, prayDate:{}, fillOpen:new Set(), monthView:null, callsPast:{on:false, from:"", to:"", sort:"desc", q:""},
-  canWrite:false, db:null, raw:{}, undo:[], redo:[], curGroup:null, replaying:false, dueSort:null, tab:"due", dueMode:"prayer", hLimit:150, open:null, editing:null };
+  canWrite:false, db:null, raw:{}, undo:[], redo:[], curGroup:null, replaying:false, dueSort:null, tab:"due", dueMode:"prayer", hLimit:150, open:null, editing:null, missionEdit:null, missionConfirm:null };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -259,11 +273,26 @@ const dis = () => state.canWrite ? "" : "disabled";
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,Math.max(2600,msg.length*50)); }
 
 // ---------- people, bishopric, rotation ----------
-function allPeople(){
+// Missionaries (H5) are added people with missionary:true. They are never deleted, only made inactive, so
+// everyone() is who the Planner has ever known (history, the program, greetings) and allPeople() is who can be picked now.
+function missionaries(){
+  return Object.values(state.added).filter(a => a.missionary === true)
+    .map(a => ({name:a.name, title:a.title || "", last:a.last || "", first:a.first || "", area:a.area || "", active:a.active !== false, docId:a.docId}));
+}
+const missionaryPhone = () => (state.contacts && state.contacts.missionaryPhone) || "";
+function everyone(){
   const list = ward.map(w => ({...w, added:false}));
-  for (const a of Object.values(state.added)) if (!ward.some(w => w.name === a.name)) list.push({name:a.name, age:a.age ?? null, phone:a.phone||"", phoneVia:"", email:"", added:true, docId:a.docId});
+  for (const a of Object.values(state.added)) if (!a.missionary && !ward.some(w => w.name === a.name)) list.push({name:a.name, age:a.age ?? null, phone:a.phone||"", phoneVia:"", email:"", added:true, docId:a.docId});
+  for (const m of missionaries()) if (!ward.some(w => w.name === m.name)) list.push({name:m.name, age:null, gender: m.title === "Sister" ? "F" : "M", phone: missionaryPhone(), phoneVia:"", email:"", added:false, missionary:true, title:m.title, last:m.last, area:m.area, active:m.active, docId:m.docId});
   return list;
 }
+function allPeople(){ return everyone().filter(p => !(p.missionary && !p.active)); }
+const isPickable = n => allPeople().some(p => p.name === n);
+const noPhoneText = p => p && p.missionary ? "No missionary phone saved. Add it on People & bishopric." : "No phone on the ward list";
+const missionaryRecord = n => n ? missionaries().find(m => m.name === n) || null : null;
+const isMissionary = n => !!missionaryRecord(n);
+// "missionary" finds every one of them, and so does their area (A7)
+const missionaryTerms = n => { const m = missionaryRecord(n); return m ? ["missionary", m.area, missionaryPrinted(m)] : []; };
 // flags (★) belong to whoever set them: each bishopric member sees only their own
 const isMarked = n => !!(state.marks[n] && state.marks[n].has(state.me));
 // ---------- test user: a practice sandbox ----------
@@ -272,16 +301,16 @@ const isMarked = n => !!(state.marks[n] && state.marks[n].has(state.me));
 const TEST = "Test User";
 const isTest = () => state.me === TEST;
 const consensusNames = () => isTest() ? [TEST] : bishopric().map(m => m.name);
-const personByName = n => allPeople().find(p => p.name === n);
+const personByName = n => everyone().find(p => p.name === n);
 // "Goes by" names (Jim for James). Stored per person in the goesBy collection, used in the program and every message.
 const goesBy = n => (n && state.goesBy && state.goesBy[n] && state.goesBy[n].goesBy) || "";
 const lastOf = n => { const i = (n||"").indexOf(","); return i < 0 ? "" : n.slice(0,i).trim(); };
 // A person is stored under their ward-list name ("Smith, James Robert"); only these two decide how that name reads.
-function rebuildNames(){ state.names = nameMap(allPeople().map(p => ({name: p.name, goesBy: goesBy(p.name)}))); }
+function rebuildNames(){ state.names = nameMap(everyone().map(p => ({name: p.name, goesBy: goesBy(p.name)}))); }
 const shownName = n => n ? state.names[n]?.shown ?? plainName(n, goesBy(n)) : "";
 const printedName = n => n ? state.names[n]?.printed ?? plainName(n, goesBy(n)) : "";
 // a search may use the ward-list name, either order, the name on screen or the goes-by; q is already lower-cased
-const nameHit = (n, q) => !q || [n || "", firstLast(n || ""), plainName(n || "", ""), shownName(n), goesBy(n)].some(x => x.toLowerCase().includes(q));
+const nameHit = (n, q) => !q || [n || "", firstLast(n || ""), plainName(n || "", ""), shownName(n), goesBy(n), ...missionaryTerms(n)].some(x => x.toLowerCase().includes(q));
 function gbyHtml(name){
   if (!name || name === NONE_LABEL) return "";
   const g = goesBy(name);
@@ -481,6 +510,33 @@ function refGroups(refs){
     return label && url && label !== url ? `${label}\n${url}` : label || url;
   }).filter(Boolean);
 }
+// Missionaries (H5): stored under "Sister Kim", or "Sister Kim (Jane)" when an earlier missionary already had that name.
+const MISSIONARY_TITLES = ["Elder", "Sister"];
+const tidyWords = v => String(v || "").trim().replace(/\s+/g, " ");
+function missionaryKey(title, last, first){ const base = `${tidyWords(title)} ${tidyWords(last)}`, f = tidyWords(first); return f ? `${base} (${f})` : base; }
+function missionaryPrinted(record){ return `${tidyWords(record.title)} ${tidyWords(record.last)}`; }
+function areaKey(area){ return String(area || "").trim().toLowerCase(); }
+function companionsOf(name, missionaries){
+  const me = missionaries.find(m => m.name === name && m.active);
+  if (!me) return [];
+  return missionaries.filter(m => m.active && m.name !== name && areaKey(m.area) === areaKey(me.area)).map(m => m.name).sort((a, b) => a.localeCompare(b));
+}
+function groupCompanions(names, missionaries){
+  const present = new Set(names), out = [], placed = new Set();
+  for (const name of names) {
+    if (placed.has(name)) continue;
+    out.push(name); placed.add(name);
+    for (const other of companionsOf(name, missionaries)) if (present.has(other) && !placed.has(other)) { out.push(other); placed.add(other); }
+  }
+  return out;
+}
+function findMissionaryClash(title, last, first, records){
+  const key = missionaryKey(title, last, first).toLowerCase(), same = records.filter(r => String(r.name || "").toLowerCase() === key);
+  const active = same.find(r => r.active !== false);
+  if (active) return {kind:"active", record: active};
+  if (same.length) return {kind:"inactive", record: same[0]};
+  return {kind:"none"};
+}
 // ---------- end slot rules ----------
 function planEntries(){
   const out = [];
@@ -492,7 +548,7 @@ function planEntries(){
 }
 function computed(){
   const res = rows.map(r => ({ r, f: resolve(r) }));
-  for (const e of planEntries()) if (e.date <= TODAY) res.push({ r:{id:`plan-${e.date}-${e.i}`, date:e.date, role:e.role, printed:printedName(e.person), auto:e.person, status:"Logged", note:"", key:"", file:"Logged on Sundays tab", logged:true}, f:{person:e.person, role:e.role, how:"auto", roleFixed:false, ignored:false} });
+  for (const e of planEntries()) if (e.date <= TODAY) res.push({ r:{id:`plan-${e.date}-${e.i}`, date:e.date, role:e.role, printed: missionaryRecord(e.person) ? missionaryPrinted(missionaryRecord(e.person)) : printedName(e.person), auto:e.person, status:"Logged", note:"", key:"", file:"Logged on Sundays tab", logged:true}, f:{person:e.person, role:e.role, how:"auto", roleFixed:false, ignored:false} });
   res.sort((a,b) => a.r.date.localeCompare(b.r.date));
   const stats = {};
   const S = n => stats[n] ||= {talks:0,prayers:0,lastTalk:"",lastPrayer:"",items:[],next:[]};
@@ -603,7 +659,7 @@ function renderAll(){
   rebuildNames();
   C = computed();
   const people = allPeople();
-  $("peopleList").innerHTML = `<option value="${NONE_LABEL}"></option>` + people.map(p => `<option value="${esc(p.name)}"></option>`).join("");
+  $("peopleList").innerHTML = `<option value="${NONE_LABEL}"></option>` + people.map(p => `<option value="${esc(p.name)}"${p.missionary ? ` label="Missionary${p.area ? " · " + esc(p.area) : ""}"` : ""}></option>`).join("");
   const nSun = new Set([...Object.keys(DATA.meetings), ...planEntries().filter(e => e.date <= TODAY).map(e => e.date)]).size;
   $("subline").textContent = `${nSun} Sundays logged since Aug 2021 · ${fmtMonth(ymOf(TODAY))} is ${monthOwner(ymOf(TODAY)) || "unassigned"}'s month`;
   renderActing(); renderOwnerSelects();
@@ -777,7 +833,7 @@ function renderDue(){
   const band = state.band, maxRaw = $("maxAge").value;
   const minAge = band === "youth" ? 12 : band === "adult" ? 19 : (+$("minAge").value || 0), maxAge = band === "youth" ? 18 : band === "adult" ? Infinity : (maxRaw === "" ? Infinity : +maxRaw);
   // ages we don't know (people added by hand without one) count as adults
-  const list = allPeople().filter(p => band || minAge > 0 || maxAge < Infinity ? (p.age != null && p.age >= minAge && p.age <= maxAge) || (p.age == null && (band === "adult" || (!band && minAge === 0))) : true)
+  const sorted = allPeople().filter(p => band || minAge > 0 || maxAge < Infinity ? (p.age != null && p.age >= minAge && p.age <= maxAge) || (p.age == null && (band === "adult" || (!band && minAge === 0))) : true)
     .filter(p => nameHit(p.name, q)).map(p => {
     const s = C.stats[p.name] || EMPTY; return {p, s, key: lastFor(s, m)};
   }).filter(x => {
@@ -787,6 +843,8 @@ function renderDue(){
     if (!q && hiddenFromLists(x.p.name, m)) return false;
     return show === "marked" ? isMarked(x.p.name) : show === "unsched" ? !x.s.next.length : true;
   }).sort(dueSorter(m));
+  // companions sit together, wherever the first of them ranks, under every sort
+  const entries = new Map(sorted.map(x => [x.p.name, x])), list = groupCompanions(sorted.map(x => x.p.name), missionaries()).map(n => entries.get(n));
   renderDueMeta(list.length);
   if (state.personDraft && state.personDraft.name !== state.open) state.personDraft = null;
   let modalPerson = null;
@@ -794,7 +852,7 @@ function renderDue(){
   list.forEach(({p,s,key}, i) => {
     const since = daysSince(key), mk = isMarked(p.name), sel = state.selected.has(p.name), rec = state.deferrals[p.name];
     html.push(`<tr class="clickable ${mk?'marked':''}" data-person="${esc(p.name)}"><td><input type="checkbox" class="chk" data-sel="${esc(p.name)}" ${sel?'checked':''} aria-label="Select ${esc(shownName(p.name))}" ${dis()}></td><td><button class="star ${mk?'on':''}" data-mark="${esc(p.name)}" aria-label="${mk?'Remove flag from':'Flag'} ${esc(shownName(p.name))}" aria-pressed="${mk}" ${dis()}>${mk?'★':'☆'}</button></td>
-      <td class="dim">${i+1}</td><td class="name">${esc(shownName(p.name))}${p.added?' <span class="chip s-none">added</span>':''} ${tieChip(p.name)} ${deferChip(p.name)}</td><td class="num">${p.age ?? ""}</td>
+      <td class="dim">${i+1}</td><td class="name">${esc(shownName(p.name))}${p.added && !p.missionary?' <span class="chip s-none">added</span>':''}${p.missionary?' <span class="chip s-none">Missionary</span>':''} ${tieChip(p.name)} ${deferChip(p.name)}${companionLine(p.name)}</td><td class="num">${p.age ?? ""}</td>
       <td>${s.lastTalk?dateBtn(s.lastTalk,p.name):'<span class="dim">never</span>'}</td><td>${s.lastPrayer?dateBtn(s.lastPrayer,p.name):'<span class="dim">never</span>'}</td>
       <td class="num">${s.talks||'<span class="dim">–</span>'}</td><td class="num">${s.prayers||'<span class="dim">–</span>'}</td>
       <td class="num">${since==null?'<span class="never">Never</span>':since.toLocaleString()}</td>
@@ -811,8 +869,9 @@ function renderDue(){
           <div class="dact"><input type="text" data-anote placeholder="Note (optional)"><button class="btn small primary" data-agree="${esc(p.name)}" ${dis()}>Agree to defer</button><button class="btn small" data-keep="${esc(p.name)}" ${dis()}>Keep active</button>${prayDef}</div></div>` :
         dst && dst.kind !== "back" ? `<div class="dact"><button class="btn small" data-bringback="${esc(p.name)}" ${dis()}>Bring back now</button>${prayDef}</div>` :
         `<div class="dact"><select data-dreason="${esc(p.name)}">${REASONS.map(r=>`<option>${r}</option>`).join("")}</select><input type="text" data-dnote="${esc(p.name)}" placeholder="Note (optional)"><button class="btn small" data-defer1="${esc(p.name)}" ${dis()}>Defer</button>${prayDef}</div>`;
-      const ph = p.phone ? `<span class="phone">${phoneLink(p.phone)}</span>${p.phoneVia?` <span class="dim" style="font-size:12px">household phone (${esc(p.phoneVia)})</span>`:''}` : '<span class="dim">No phone on the ward list</span>';
-      const inner = `<div style="display:flex;flex-direction:column;gap:12px">
+      const ph = p.phone ? `<span class="phone">${phoneLink(p.phone)}</span>${p.phoneVia?` <span class="dim" style="font-size:12px">household phone (${esc(p.phoneVia)})</span>`:''}` : `<span class="dim">${noPhoneText(p)}</span>`;
+      const inner = `<div style="display:flex;flex-direction:column;gap:12px">${p.missionary ? `
+        <div class="dim">Missionary${p.area ? ` · ${esc(p.area)}` : ""}${companionLine(p.name, true)}</div>` : ""}
         <div>${ph}${p.email?` · <span class="dim">${esc(p.email)}</span>`:''}</div>${tieBlock(p.name)}${hist}${prayForm}
         <div><div class="field"><span>Record${rec && rec.count ? ` · deferred ${rec.count} time${rec.count>1?'s':''}` : ''}</span></div>${logHtml(rec && rec.log) || '<span class="dim" style="font-size:12.5px">Nothing on record.</span>'}</div>${deferBox}</div>`;
       if (isPhone()) modalPerson = {p, s, inner, mk};
@@ -823,16 +882,27 @@ function renderDue(){
   personModal(modalPerson);
   renderBulk();
 }
+// "with Sister Lee": a missionary's active companions (same area), on Who's Next and in their window
+function companionLine(name, inline){
+  const with_ = companionsOf(name, missionaries()); if (!with_.length) return "";
+  const text = `with ${esc(joinAnd(with_.map(shownName)))}`;
+  return inline ? ` · ${text}` : `<div class="dim companions">${text}</div>`;
+}
 // What's been chosen in the open person's form. Every realtime update rebuilds that form, so it is drawn from here.
-const draftFor = name => state.personDraft && state.personDraft.name === name ? state.personDraft : {name, kind:"talk", when:defaultWhen(), topic:"", note:""};
+const draftFor = name => state.personDraft && state.personDraft.name === name ? state.personDraft : {name, kind:"talk", when:defaultWhen(), topic:"", note:"", with:[]};
+// unticked by default: picking just one missionary is allowed
+function companionBoxes(name, draft){
+  const companions = companionsOf(name, missionaries()), chosen = new Set(draft.with || []);
+  return companions.length ? `<span class="companionpick">${companions.map(c => `<label class="companionbox"><input type="checkbox" class="chk" data-pcompanion="${esc(c)}" ${chosen.has(c) ? "checked" : ""} ${dis()}> Add ${esc(shownName(c))} as well</label>`).join("")}</span>` : "";
+}
 function placeHint(draft){ return draft.note || (draft.when.startsWith("d:") ? "" : "Pick one Sunday under When to place them directly."); }
 function personForm(name){
   const draft = draftFor(name), hint = placeHint(draft), kind = (value, label) => `<option value="${value}" ${draft.kind === value ? "selected" : ""}>${label}</option>`;
-  return `<div class="dact"><select data-pkind="${esc(name)}" aria-label="Talk or prayer">${kind("talk", "A talk")}${kind("prayer", "A prayer")}</select><select data-pwhen="${esc(name)}" hidden>${whenOptions(draft.when)}</select>${whenButton("#p-due [data-pwhen], #personModal [data-pwhen]", "When")}<input type="text" data-ptopic="${esc(name)}" value="${esc(draft.topic)}" placeholder="Topic idea (optional)">
+  return `<div class="dact"><select data-pkind="${esc(name)}" aria-label="Talk or prayer">${kind("talk", "A talk")}${kind("prayer", "A prayer")}</select><select data-pwhen="${esc(name)}" hidden>${whenOptions(draft.when)}</select>${whenButton("#p-due [data-pwhen], #personModal [data-pwhen]", "When")}<input type="text" data-ptopic="${esc(name)}" value="${esc(draft.topic)}" placeholder="Topic idea (optional)">${companionBoxes(name, draft)}
     <span class="placebtns"><button class="btn small primary" data-consider1="${esc(name)}" ${dis()}>Add to Pray About</button><button class="btn small" data-placeperson="${esc(name)}" ${state.canWrite && draft.when.startsWith("d:") ? "" : "disabled"}>Place on Sunday</button></span>
     <p class="note placehint${draft.note ? " refused" : ""}" ${draft.note ? 'role="alert"' : ""} ${hint ? "" : "hidden"}>${esc(hint)}</p></div>`;
 }
-function readPersonDraft(box){ const v = sel => box.querySelector(sel).value; return {name: box.querySelector("[data-placeperson]").dataset.placeperson, kind: v("[data-pkind]"), when: v("[data-pwhen]"), topic: v("[data-ptopic]"), note:""}; }
+function readPersonDraft(box){ const v = sel => box.querySelector(sel).value; return {name: box.querySelector("[data-placeperson]").dataset.placeperson, kind: v("[data-pkind]"), when: v("[data-pwhen]"), topic: v("[data-ptopic]"), note:"", with: [...box.querySelectorAll("[data-pcompanion]:checked")].map(i => i.dataset.pcompanion)}; }
 function editPersonDraft(t){ const box = t.closest(".dact"); state.personDraft = readPersonDraft(box); renderPersonPlace(box); }
 function renderPersonPlace(box){
   const button = box.querySelector("[data-placeperson]"), hint = box.querySelector(".placehint"), draft = draftFor(button.dataset.placeperson), text = placeHint(draft);
@@ -868,7 +938,18 @@ function renderBulk(){
   const folded = state.bulkFolded && isPhone(), fb = $("bulkFold");
   $("bulk").classList.toggle("folded", folded);
   fb.textContent = folded ? "▸" : "▾"; fb.setAttribute("aria-expanded", String(!folded)); fb.setAttribute("aria-label", folded ? "Open the selection panel" : "Fold the selection panel");
-  renderBulkPlace(); refreshWhenButtons(); reserveBulkSpace();
+  renderBulkCompanion(); renderBulkPlace(); refreshWhenButtons(); reserveBulkSpace();
+}
+// one line at most: the first ticked missionary whose companion is on the list but not ticked
+function untickedCompanions(){
+  const ms = missionaries(), shown = new Set([...document.querySelectorAll("#dueBody input[data-sel]")].map(i => i.dataset.sel));
+  for (const n of state.selected) { const missing = companionsOf(n, ms).filter(c => shown.has(c) && !state.selected.has(c)); if (missing.length) return {name: n, missing}; }
+  return null;
+}
+function renderBulkCompanion(){
+  const box = $("bulkCompanion"), u = state.selected.size ? untickedCompanions() : null;
+  box.hidden = !u;
+  box.innerHTML = u ? `<span>${esc(shownName(u.name))} serves with ${esc(joinAnd(u.missing.map(shownName)))}.</span> <button class="btn small" type="button" data-bulkcompanion ${dis()}>Tick ${esc(joinAnd(u.missing.map(shownName)))} too</button>` : "";
 }
 // Place on Sunday needs one Sunday; "Any Sunday in …" is what Pray About is for
 function renderBulkPlace(){
@@ -916,7 +997,7 @@ function openProgram(date, who){
 function closeProgram(){ $("overlay").hidden = true; $("overlay").innerHTML = ""; }
 
 // ---------- program lines & messages ----------
-function honor(name){ const p = personByName(name); if (!p || p.age == null || p.age < 18) return printedName(name); return (p.gender === "F" ? "Sister " : p.gender === "M" ? "Brother " : "") + printedName(name); }
+function honor(name){ const p = personByName(name); if (p && p.missionary) return missionaryPrinted(p); if (!p || p.age == null || p.age < 18) return printedName(name); return (p.gender === "F" ? "Sister " : p.gender === "M" ? "Brother " : "") + printedName(name); }
 function hymnText(sl){ return sl.role === "Musical Number" ? [sl.performer, sl.title ? `“${sl.title}”` : ""].filter(Boolean).join(", ") : [sl.number ? `#${sl.number}` : "", sl.title ? `“${sl.title}”` : ""].filter(Boolean).join(" "); }
 // who conducted: read from the agendas for past Sundays; picked on the Sunday card for planned ones
 function conductLabel(name){
@@ -1154,7 +1235,7 @@ function fuSundays(){
 }
 const verbFor = role => role === "Opening Prayer" ? "give the opening prayer" : role === "Closing Prayer" ? "give the closing prayer" : role === "Youth Speaker" ? "give a youth talk" : "speak";
 const joinAnd = a => a.length <= 1 ? (a[0]||"") : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a.slice(0,-1).join(", ")}, and ${a[a.length-1]}`;
-const fnameOf = n => goesBy(n) || firstLast(n).split(" ")[0];
+const fnameOf = n => { const m = missionaryRecord(n); return m ? missionaryPrinted(m) : goesBy(n) || firstLast(n).split(" ")[0]; };
 function followMessage(s, slots){
   const day = longDate(s.date), firsts = [...new Set(slots.map(sl => fnameOf(sl.name)))], many = firsts.length > 1, me = state.me || "";
   const greet = pick([`Hi ${joinAnd(firsts)},`, `Hello ${joinAnd(firsts)},`, `Good morning ${joinAnd(firsts)},`, `Hey ${joinAnd(firsts)}!`]);
@@ -1811,9 +1892,12 @@ function slotsForType(sel){
 }
 async function savePlan(date, finalize){
   if (!needMe()) return;
-  const s = readCard(date);
+  const s = readCard(date), saved = new Set(((state.sundays[date] || {}).slots || []).map(x => x.name));
   for (const sl of s.slots) if (isPerson(sl.role) && sl.name) {
-    if (!personByName(sl.name)) { toast(`“${sl.name}” isn't on the list. Pick from the list or add them on People.`); return; }
+    // a missionary made inactive after being placed stays where they were; they can't be newly typed in
+    if (!isPickable(sl.name) && saved.has(sl.name) && personByName(sl.name)) continue;
+    if (isMissionary(sl.name) && !isPickable(sl.name)) { toast(`${shownName(sl.name)} is marked inactive. Make them active on People & bishopric first.`); return; }
+    if (!isPickable(sl.name)) { toast(`“${sl.name}” isn't on the list. Pick from the list or add them on People.`); return; }
     if (holdState(sl.name)) { toast(`${shownName(sl.name)} is on the do-not-ask list until ${fmt(holdState(sl.name).until)}`); return; }
   }
   const names = s.slots.filter(sl => isPerson(sl.role) && sl.name).map(sl => sl.name);
@@ -1895,7 +1979,7 @@ function swapPanel(s, sl, key){
 async function doSwap(key, name, cid){
   if (!needMe()) return;
   const [dt, sid] = key.split("|"), s = state.sundays[dt], sl = s && s.slots.find(x => x.id === sid); if (!sl) return;
-  if (!personByName(name)) { toast(`“${name}” isn't on the ward list. Pick from the list.`); return; }
+  if (!isPickable(name)) { toast(isMissionary(name) ? `${shownName(name)} is marked inactive. Make them active on People & bishopric first.` : `“${name}” isn't on the ward list. Pick from the list.`); return; }
   if (s.slots.some(x => x.name === name)) { toast(`${shownName(name)} is already on ${fmtShort(dt)}`); return; }
   if (holdState(name)) { toast(`${shownName(name)} is on the do-not-ask list until ${fmt(holdState(name).until)}`); return; }
   if (document.querySelector(`.pcard.dirty[data-date="${dt}"]`)) { toast(`${fmt(dt)} has unsaved edits on the Sundays tab. Save or discard them first.`); return; }
@@ -1922,7 +2006,7 @@ function renderCalls(){
         ? `<button class="btn small link" data-slotdrop="${key}" title="Delete this empty speaker slot from the Sunday (its topic and references go with it)" ${dis()}>Remove slot</button>`
         : `<button class="btn small link" data-slotdrop="${key}" title="Take this empty prayer off the Calls list. It stays open on the Sundays tab." ${dis()}>Remove from Calls</button>`}</div>${state.swapping === key ? swapPanel(s, sl, key) : ""}</div>`; }
     const p = personByName(sl.name) || {}, st = C.stats[sl.name] || EMPTY;
-    const phone = p.phone ? `<span class="phone">${phoneLink(p.phone)}</span>${p.phoneVia?`<div class="dim" style="font-size:12px">Household phone (${esc(p.phoneVia)})</div>`:''}` : '<span class="dim">No phone on the ward list</span>';
+    const phone = p.phone ? `<span class="phone">${phoneLink(p.phone)}</span>${p.phoneVia?`<div class="dim" style="font-size:12px">Household phone (${esc(p.phoneVia)})</div>`:''}` : `<span class="dim">${noPhoneText(p)}</span>`;
     const status = sl.status === "accepted" ? `<span class="chip s-acc">Accepted${sl.answeredBy?` · ${esc(shortName(sl.answeredBy))}`:''}</span>` : sl.msgAt ? `<span class="chip s-call">Left message ${fmtShort(sl.msgAt)}</span>` : `<span class="chip s-call">Not reached yet</span>`;
     const actions = sl.status === "accepted"
       ? `<button class="btn small link" data-callundo="${key}" ${dis()}>Undo</button>`
@@ -2210,10 +2294,57 @@ async function saveMeetChanges(d, card){
 }
 function renderPeople(){
   const row = p => { const s = C.stats[p.name] || {}; return `<td class="name">${isMarked(p.name)?'<span style="color:var(--mark)">★</span> ':''}${esc(shownName(p.name))}${shownName(p.name) !== p.name ? `<div class="dim fullname">${esc(p.name)}</div>` : ""}</td><td class="num">${p.age ?? ""}</td><td>${p.phone?phoneLink(p.phone)+(p.phoneVia?' <span class="dim" style="font-size:12px">(household)</span>':''):'<span class="dim">—</span>'}</td><td class="num">${s.talks||'–'}</td><td class="num">${s.prayers||'–'}</td>`; };
-  const added = allPeople().filter(p => p.added);
+  const added = allPeople().filter(p => p.added && !p.missionary);
   $("addedBody").innerHTML = added.map(p => `<tr>${row(p)}<td class="num"><button class="btn small" data-remove="${esc(p.docId)}" ${dis()}>Remove</button></td></tr>`).join("") || `<tr><td colspan="6" class="dim">No one added yet.</td></tr>`;
   $("wardBody").innerHTML = ward.map(p => `<tr>${row(p)}</tr>`).join("");
   $("addBtn").disabled = !state.canWrite;
+  renderMissionaries();
+}
+// ---------- missionaries (H5) ----------
+const herOrHim = m => m.title === "Sister" ? "her" : "him";
+const herOrHis = m => m.title === "Sister" ? "Her" : "His";
+function missionaryDoc(docId){ const a = state.added[docId]; if (!a) return null; const {docId: _id, ...doc} = a; return doc; }
+function renderMissionaryConfirm(){
+  const box = $("missionaryConfirm"), c = state.missionConfirm, m = c && missionaries().find(x => x.docId === c.docId);
+  if (!m || m.active) { state.missionConfirm = null; box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  box.innerHTML = `<span>${esc(shownName(m.name))} served here before. Make ${herOrHim(m)} active again? <span class="dim">If this is a different missionary, add a first name instead.</span></span><span class="placebtns"><button class="btn small primary" type="button" data-miconfirm="${esc(m.docId)}" ${dis()}>Make active</button><button class="btn small link" type="button" data-micancel>Cancel</button></span>`;
+}
+function renderMissionaries(){
+  const body = $("missionaryBody"); if (!body) return;
+  const phone = document.querySelector("[data-mphone]");
+  if (phone && document.activeElement !== phone) phone.value = missionaryPhone();
+  $("missionaryPhoneSave").disabled = $("missionaryAdd").disabled = !state.canWrite;
+  const list = missionaries(), byName = (a, b) => shownName(a.name).localeCompare(shownName(b.name));
+  $("missionaryAreas").innerHTML = [...new Set(list.map(m => m.area.trim()).filter(Boolean))].sort().map(a => `<option value="${esc(a)}"></option>`).join("");
+  renderMissionaryConfirm();
+  if (document.activeElement && document.activeElement.matches("#missionaryBody input")) return;  // a realtime update must not wipe an area being typed
+  const ordered = [...list.filter(m => m.active).sort(byName), ...list.filter(m => !m.active).sort(byName)];
+  body.innerHTML = ordered.map(m => {
+    const s = C.stats[m.name] || {}, editing = state.missionEdit === m.docId && m.active;
+    const area = editing ? `<span class="gbyform"><input type="text" data-miareaval value="${esc(m.area)}" list="missionaryAreas" aria-label="Area"><button class="btn small primary" type="button" data-miareasave="${esc(m.docId)}" ${dis()}>Save</button><button class="btn small link" type="button" data-miareacancel>Cancel</button></span>`
+      : m.area ? esc(m.area) : '<span class="dim">—</span>';
+    const actions = m.active
+      ? `${editing ? "" : `<button class="btn small" type="button" data-miarea="${esc(m.docId)}" ${dis()}>Change area</button>`}<button class="btn small" type="button" data-miinactive="${esc(m.docId)}" ${dis()}>Mark inactive</button>`
+      : `<span class="dim">Inactive</span> <button class="btn small" type="button" data-miactive="${esc(m.docId)}" ${dis()}>Make active</button>`;
+    return `<tr class="${m.active ? "" : "inactive"}"><td class="name">${isMarked(m.name)?'<span style="color:var(--mark)">★</span> ':''}${esc(shownName(m.name))}</td><td>${area}</td><td class="num">${s.talks||'–'}</td><td class="num">${s.prayers||'–'}</td><td class="num"><span class="placebtns">${actions}</span></td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="dim">No missionaries added yet.</td></tr>`;
+}
+async function setMissionary(docId, patch, okMsg){
+  const doc = missionaryDoc(docId); if (!doc || !doc.missionary) return false;
+  return write(db => db.collection("people").doc(docId).set({...doc, ...patch}), okMsg);
+}
+async function addMissionary(f){
+  const title = f.querySelector("[data-mtitlesel]").value, last = tidyWords(f.querySelector("[data-mlast]").value), first = tidyWords(f.querySelector("[data-mfirst]").value), area = tidyWords(f.querySelector("[data-marea]").value);
+  if (!last || !MISSIONARY_TITLES.includes(title)) return;
+  const clash = findMissionaryClash(title, last, first, missionaries());
+  if (clash.kind === "active") { toast(`${shownName(clash.record.name)} is already on the list.`); return; }
+  if (clash.kind === "inactive") { state.missionConfirm = {docId: clash.record.docId, area: area || undefined}; renderMissionaryConfirm(); return; }
+  const name = missionaryKey(title, last, first);
+  if (everyone().some(p => p.name.toLowerCase() === name.toLowerCase())) { toast("That name is already on the list. Add their first name."); return; }
+  if (await write(db => db.collection("people").doc(hash(name)).set({name, missionary:true, title, last, first, area, active:true}), `Added ${name}`)) {
+    for (const sel of ["[data-mlast]", "[data-mfirst]", "[data-marea]"]) f.querySelector(sel).value = "";
+  }
 }
 
 // ---------- writes ----------
@@ -2226,7 +2357,7 @@ function personFromInput(v){
 // ---------- undo / redo (last 5 actions on this device) ----------
 const UNDO_MAX = 5;
 const COLL_WORD = {sundays: id => `Sunday ${fmtShort(id)}`, considers: () => "Pray About", deferrals: (id, v) => `${shownName(v && v.name) || "a person"}'s record`, marks: () => "a flag", goesBy: () => "a goes-by name",
-  settings: () => "settings", rowFixes: () => "a history fix", nameFixes: () => "a name fix", people: () => "added people", holds: () => "Do Not Ask"};
+  settings: () => "settings", rowFixes: () => "a history fix", nameFixes: () => "a name fix", people: (id, v) => v && v.missionary ? "a missionary" : "added people", holds: () => "Do Not Ask"};
 function describeGroup(g){ const w = [...new Set(g.changes.map(c => (COLL_WORD[c.n] || (() => c.n))(c.id, c.after || c.before)))]; return w.slice(0, 3).join(", ") + (w.length > 3 ? "…" : ""); }
 function groupLabel(g){ const d = describeGroup(g), m = (g.msg || "").replace(/\s*Undo \(↶\).*$/, "").replace(/\.$/, ""); return m ? (m.length < 14 ? `${m} (${d})` : m) : `Change to ${d}`; }
 function recorder(db){
@@ -2389,6 +2520,7 @@ document.addEventListener("click", async e => {
     $("youthBtn").setAttribute("aria-pressed", state.band === "youth"); $("adultBtn").setAttribute("aria-pressed", state.band === "adult");
     $("minAge").disabled = $("maxAge").disabled = !!state.band; renderDue(); return; }
   if (t.id === "bulkClear") { state.selected.clear(); renderDue(); return; }
+  if (d.bulkcompanion !== undefined) { const u = untickedCompanions(); if (u) for (const c of u.missing) state.selected.add(c); renderDue(); return; }
   if (t.id === "bulkFold") { state.bulkFolded = !state.bulkFolded; saveBulkFold(); renderBulk(); return; }
   if (t.id === "bulkPlace") { const when = $("bulkWhen").value; if (!when.startsWith("d:")) return;
     t.disabled = true; await placeMany(selectedInListOrder(), $("bulkKind").value, when.slice(2), $("bulkTopic").value.trim()); t.disabled = false; renderBulkPlace(); return; }
@@ -2398,16 +2530,22 @@ document.addEventListener("click", async e => {
   if (t.id === "bulkDefer") { if (!needMe()) return; const names = [...state.selected], reason = $("bulkReason").value, note = $("bulkNote").value.trim();
     t.disabled = true; let ok = 0; for (const n of names) { if (await proposeDefer(n, reason, note)) ok++; }
     t.disabled = false; state.selected.clear(); $("bulkNote").value = ""; toast(`${ok} ${ok===1?'person':'people'} deferred${bishopric().length>1?'. The others will see them on To Decide.':''}`); renderDue(); return; }
-  if (d.consider1) { if (!needMe()) return; const n = d.consider1, box = t.closest(".dact");
-    const r = await addConsider(n, box.querySelector("[data-pkind]").value, box.querySelector("[data-pwhen]").value, box.querySelector("[data-ptopic]").value.trim());
-    toast(r === "dup" ? `${shownName(n)} is already on your Pray About list` : r ? `${shownName(n)} added to Pray About` : "");
+  if (d.consider1) { if (!needMe()) return; const n = d.consider1, box = t.closest(".dact"), also = readPersonDraft(box).with.filter(isPickable);
+    const kind = box.querySelector("[data-pkind]").value, when = box.querySelector("[data-pwhen]").value, topic = box.querySelector("[data-ptopic]").value.trim();
+    const r = await addConsider(n, kind, when, topic);
+    if (!also.length) toast(r === "dup" ? `${shownName(n)} is already on your Pray About list` : r ? `${shownName(n)} added to Pray About` : "");
+    else { let ok = r && r !== "dup" ? 1 : 0, dup = r === "dup" ? 1 : 0;
+      for (const c of also) { const rc = await addConsider(c, kind, when, topic); if (rc === "dup") dup++; else if (rc) ok++; }
+      toast(`${ok} added to Pray About${dup ? ` · ${dup} already there` : ""}`); }
     if (r && r !== "dup" && state.open === n) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } }  // done with them: close the details
     return; }
   if (d.placeperson) { if (!needMe()) return; const n = d.placeperson, draft = readPersonDraft(t.closest(".dact")); if (!draft.when.startsWith("d:")) return;
-    t.disabled = true; const r = await placeOnSunday([n], draft.kind, draft.when.slice(2), draft.topic.trim());
+    // a ticked companion goes in the same write, so one Undo takes both back
+    t.disabled = true; const r = await placeOnSunday([n, ...draft.with.filter(isPickable)], draft.kind, draft.when.slice(2), draft.topic.trim());
     if (state.open !== n) return;
-    if (r.placed.length) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } return; }
-    state.personDraft = {...draft, note: r.why || SKIP_SENTENCE[r.skipped[0].reason](draft.when.slice(2))};
+    if (r.placed.includes(n)) { if ($("personModal")) closePersonModal(); else { state.open = null; renderDue(); } return; }
+    const mine = r.skipped.find(x => x.name === n);
+    state.personDraft = {...draft, note: r.why || (mine ? SKIP_SENTENCE[mine.reason](draft.when.slice(2)) : "")};
     const now = document.querySelector("#dueBody [data-placeperson], #personModal [data-placeperson]"); if (now) renderPersonPlace(now.closest(".dact"));
     return; }
   if (d.praydef) { if (!needMe()) return; const n = d.praydef, r = await addConsider(n, "deferral", defaultWhen(), "");
@@ -2609,7 +2747,21 @@ document.addEventListener("click", async e => {
   if (t.hasAttribute("data-cancel")) { state.editing = null; renderHistory(); return; }
   if (d.clear) { const id = d.clear; if (state.rowFixes[id]) await write(db => db.collection("rowFixes").doc(id).delete(), "Row fixes removed"); state.editing = null; renderHistory(); return; }
   if (d.nclear) { await write(db => db.collection("nameFixes").doc(hash(d.nclear)).delete(), "Name fix removed"); return; }
-  if (d.remove) { await write(db => db.collection("people").doc(d.remove).delete(), "Removed"); return; }
+  if (d.remove) { if (state.added[d.remove] && state.added[d.remove].missionary) { toast("A missionary is never removed. Mark them inactive instead."); return; }
+    await write(db => db.collection("people").doc(d.remove).delete(), "Removed"); return; }
+  if (d.miconfirm) { const c = state.missionConfirm, area = c && c.docId === d.miconfirm ? c.area : undefined, m = missionaries().find(x => x.docId === d.miconfirm); if (!m) return;
+    if (await setMissionary(d.miconfirm, area === undefined ? {active:true} : {active:true, area}, `${shownName(m.name)} is active again`)) { state.missionConfirm = null; const f = $("missionaryForm"); for (const sel of ["[data-mlast]", "[data-mfirst]", "[data-marea]"]) f.querySelector(sel).value = ""; renderMissionaries(); } return; }
+  if (d.micancel !== undefined) { state.missionConfirm = null; renderMissionaryConfirm(); return; }
+  if (d.miinactive) { const m = missionaries().find(x => x.docId === d.miinactive); if (!m) return;
+    if (state.missionEdit === m.docId) state.missionEdit = null;
+    await setMissionary(m.docId, {active:false}, `${shownName(m.name)} marked inactive. ${herOrHis(m)} history is kept.`); return; }
+  if (d.miactive) { const m = missionaries().find(x => x.docId === d.miactive); if (!m) return;
+    await setMissionary(m.docId, {active:true}, `${shownName(m.name)} is active again`); return; }
+  if (d.miarea) { state.missionEdit = d.miarea; renderMissionaries(); const i = document.querySelector("[data-miareaval]"); if (i) i.focus(); return; }
+  if (d.miareacancel !== undefined) { state.missionEdit = null; t.blur(); renderMissionaries(); return; }
+  if (d.miareasave) { const i = t.closest("td").querySelector("[data-miareaval]"), m = missionaries().find(x => x.docId === d.miareasave); if (!i || !m) return;
+    const area = tidyWords(i.value);
+    if (await setMissionary(m.docId, {area}, area ? `${shownName(m.name)}'s area is ${area}` : `Cleared ${shownName(m.name)}'s area`)) { state.missionEdit = null; t.blur(); renderMissionaries(); } return; }
   if (t.id === "hMoreBtn") { state.hLimit += 300; renderHistory(); return; }
   if (t.id === "exportBtn") { exportCsv(); return; }
 });
@@ -2646,7 +2798,7 @@ document.addEventListener("change", async e => {
     if (was !== isTest()) { state.owners = {pray:null, plan:null, calls:null}; startData(); toast(isTest() ? "Test user: practice mode. Nothing you do touches the real records." : "Back to the real records"); } else renderAll(); }
   if (t.id === "recSel") { if (t.value) openTab(t.value); else openTab(state.tab); }
   if (t.id === "bulkWhen") renderBulkPlace();
-  if (t.dataset.pkind !== undefined || t.dataset.pwhen !== undefined) editPersonDraft(t);
+  if (t.dataset.pkind !== undefined || t.dataset.pwhen !== undefined || t.dataset.pcompanion !== undefined) editPersonDraft(t);
   if (t.dataset.placedate !== undefined) { const card = t.closest("[data-cid]"), c = card && state.considers[card.dataset.cid]; if (!c) return;
     state.prayDate[c.id] = t.value; delete state.prayNote[c.id]; const fl = card.querySelector("[data-fillline]"); if (fl) fl.outerHTML = fillLineHtml(c, t.value); }
   if (t.dataset.conduct !== undefined || t.dataset.type !== undefined) { const card = t.closest(".pcard"); if (card) card.querySelector(".metabtn").innerHTML = metaText(card.querySelector("[data-conduct]").value, card.querySelector("[data-type]").value, card.dataset.date); }
@@ -2697,7 +2849,8 @@ document.addEventListener("submit", async e => {
   }
   if (f.id === "holdForm") { if (!needMe()) return;
     const name = $("holdName").value.trim(), until = $("holdUntil").value;
-    if (!personByName(name)) { toast("Pick a name from the list"); return; }
+    if (isMissionary(name)) { toast("Do Not Ask isn't used for missionaries. Mark them inactive on People & bishopric instead."); return; }
+    if (!isPickable(name)) { toast("Pick a name from the list"); return; }
     if (!until || until <= TODAY) { toast("Pick a release date in the future"); return; }
     const prev = state.holds[name];
     if (await write(db => db.collection("holds").doc(hash(name)).set({name, until, status:"on", addedBy:state.me, addedAt:TODAY, log:[...((prev&&prev.log)||[]), {at:TODAY, by:state.me, action:"Added", until}]}), `${shownName(name)} added until ${fmt(until)}`)) { $("holdName").value = ""; $("holdUntil").value = ""; }
@@ -2720,10 +2873,16 @@ document.addEventListener("submit", async e => {
   }
   if (f.id === "contactsForm") {
     const v = sel => f.querySelector(sel).value.trim();
-    const c = {musicCoordinator: v("[data-cmusic]"), musicPhone: v("[data-cmphone]"), musicEmail: v("[data-cmemail]"), execSecretary: v("[data-cexec]"), execPhone: v("[data-cxphone]"), execEmail: v("[data-cxemail]")};
+    const c = {...contacts(), musicCoordinator: v("[data-cmusic]"), musicPhone: v("[data-cmphone]"), musicEmail: v("[data-cmemail]"), execSecretary: v("[data-cexec]"), execPhone: v("[data-cxphone]"), execEmail: v("[data-cxemail]")};
     if (await write(db => db.collection("settings").doc("contacts").set(c), "Recipients saved")) { state.contacts = c; document.activeElement && document.activeElement.blur(); renderAll(); }
     return;
   }
+  if (f.id === "missionaryPhoneForm") {
+    const c = {...contacts(), missionaryPhone: f.querySelector("[data-mphone]").value.trim()};
+    if (await write(db => db.collection("settings").doc("contacts").set(c), c.missionaryPhone ? "Missionary phone saved" : "Missionary phone cleared")) { state.contacts = c; document.activeElement && document.activeElement.blur(); renderAll(); }
+    return;
+  }
+  if (f.id === "missionaryForm") { await addMissionary(f); return; }
   if (f.id === "rotForm") {
     const start = f.querySelector("[data-rotstart]").value, order = [...f.querySelectorAll("[data-rot]")].map(s => s.value);
     if (!start) { toast("Pick the month the rotation starts"); return; }
