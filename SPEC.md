@@ -940,6 +940,42 @@ An account whose session resolves to a ward where it holds no active calling (a 
 lands on **`/no-calling`**: one sentence and Sign out. `lib/auth/session.ts` throws `NoCallingError`,
 and `requireSessionUser()` / `getSessionUserForPage()` redirect on it; sign-out still audits.
 
+### The calling sandbox (migration 110, ITER-060)
+
+```sql
+-- calling_sandbox_workspaces: one private document per bishopric member
+id          uuid PRIMARY KEY DEFAULT gen_random_uuid()
+ward_id     uuid NOT NULL REFERENCES wards(id) ON DELETE CASCADE
+user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
+document    jsonb NOT NULL                 -- ≤ 1 MB; validated by lib/validation/callingSandbox.ts
+version     integer NOT NULL DEFAULT 1     -- each save names the version it was based on
+created_at  timestamptz, updated_at timestamptz
+UNIQUE (ward_id, user_id)
+
+-- calling_sandbox_received: a copy of a scenario sent to another bishopric member
+id                uuid PRIMARY KEY DEFAULT gen_random_uuid()
+ward_id           uuid NOT NULL REFERENCES wards(id) ON DELETE CASCADE
+sender_user_id    uuid REFERENCES users(id) ON DELETE SET NULL
+recipient_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
+label             text NOT NULL            -- 1–200 characters
+scenario          jsonb NOT NULL           -- ≤ 200 KB
+sent_at           timestamptz NOT NULL DEFAULT now()
+added_at, dismissed_at timestamptz         -- never both
+```
+
+The bishopric's private calling sandbox, a **planning tool that changes no real calling**. **A SELECT
+policy and no write policy** on both: a workspace is readable by its **owner alone** under a
+bishopric calling (no bishopric arm — another member's sandbox is reached only by a sent copy); a
+received row by its sender and recipient. Both carry the `calling_sandbox` released-module policy.
+The only file that queries either is `lib/callings/sandbox/store.ts`, writing with the service role
+behind `canUseCallingSandbox()` (`calling_sandbox.use`, non-overridable, AND a bishopric calling).
+
+- `GET /api/calling-sandbox/workspace` — `{ document, version }`, or `{ document: null, version: 0 }`.
+- `PUT /api/calling-sandbox/workspace` `{ baseVersion, document }` — `baseVersion: 0` creates it.
+  200 `{ version }`; a stale version (or a second create) is **409** "This sandbox changed in another
+  window. Reload to see the latest." **Only the first save is audited** (`calling_sandbox_created`,
+  detail `{}`): the page autosaves, and a private draft no one else can read is not shared state.
+
 ### `visit_appointment_companions` (migration 104, ITER-055 bv6)
 
 ```sql
@@ -2029,6 +2065,15 @@ POST   /api/zoom/general-link/email          { generalLinkId, to, recipient, sha
                                              200 { shareId: null, warning }. The address is never stored.
 ```
 The URL never enters an audit row, a log line or browser storage.
+
+### The calling sandbox  *(ITER-060 — `calling_sandbox.use`, non-overridable, + a bishopric calling)*
+```
+GET    /api/calling-sandbox/workspace        { document, version } — the caller's own; { document: null,
+                                             version: 0 } when none. Cache-Control: no-store.
+PUT    /api/calling-sandbox/workspace        { baseVersion, document } — 200 { version }; 409 with a
+                                             sentence on a stale version. Only the first create is
+                                             audited (calling_sandbox_created, {}).
+```
 
 ### Zoom sign-ups  *(ITER-052 — settings: `zoom.manage_invitees` + a bishopric calling; questions: `zoom.manage_registration_questions`, non-overridable, held by the bishopric, the clerk and the executive secretary)*
 ```

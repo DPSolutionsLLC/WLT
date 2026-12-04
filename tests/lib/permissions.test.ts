@@ -405,10 +405,11 @@ describe("mergeRoleAccess — non-overridable permissions", () => {
   // (ITER-055) is the bishopric deciding which organizations see which organization's visits, and
   // `visits.assign` (bv5) the bishopric dividing its households and writing onto each other's To Do.
   // Any other permission appearing here is still a mistake this test should catch.
-  it("locks every admin.*, sacrament.* and planner.* permission, plus personal_tools.use, visits.manage_sharing, visits.assign and the three zoom.manage_* permissions", () => {
+  it("locks every admin.*, sacrament.*, planner.* and calling_sandbox.* permission, plus personal_tools.use, visits.manage_sharing, visits.assign and the three zoom.manage_* permissions", () => {
     expect(NON_OVERRIDABLE_PERMISSIONS.length).toBeGreaterThan(0);
     expect(NON_OVERRIDABLE_PERMISSIONS).toContain("personal_tools.use");
     expect(NON_OVERRIDABLE_PERMISSIONS).toContain("planner.use");
+    expect(NON_OVERRIDABLE_PERMISSIONS).toContain("calling_sandbox.use");
     expect(NON_OVERRIDABLE_PERMISSIONS).toContain("visits.manage_sharing");
     expect(NON_OVERRIDABLE_PERMISSIONS).toContain("visits.assign");
     expect(NON_OVERRIDABLE_PERMISSIONS).toContain("zoom.manage_remote_links");
@@ -420,13 +421,14 @@ describe("mergeRoleAccess — non-overridable permissions", () => {
         permission.startsWith("admin.") ||
           permission.startsWith("sacrament.") ||
           permission.startsWith("planner.") ||
+          permission.startsWith("calling_sandbox.") ||
           permission === "personal_tools.use" ||
           permission === "visits.manage_sharing" ||
           permission === "visits.assign" ||
           permission === "zoom.manage_remote_links" ||
           permission === "zoom.manage_invitees" ||
           permission === "zoom.manage_registration_questions",
-        `"${permission}" is locked but is neither admin.*, sacrament.*, planner.*, personal_tools.use, visits.manage_sharing, visits.assign nor a zoom.manage_* permission`,
+        `"${permission}" is locked but is neither admin.*, sacrament.*, planner.*, calling_sandbox.*, personal_tools.use, visits.manage_sharing, visits.assign nor a zoom.manage_* permission`,
       ).toBe(true);
     }
   });

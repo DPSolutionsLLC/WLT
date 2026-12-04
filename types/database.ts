@@ -1157,6 +1157,111 @@ export type Database = {
           },
         ]
       }
+      calling_sandbox_received: {
+        Row: {
+          added_at: string | null
+          dismissed_at: string | null
+          id: string
+          label: string
+          recipient_user_id: string
+          scenario: NonNullable<Json>
+          sender_user_id: string | null
+          sent_at: string
+          ward_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string | null
+          dismissed_at?: string | null
+          id?: string
+          label: string
+          recipient_user_id: string
+          scenario: NonNullable<Json>
+          sender_user_id?: string | null
+          sent_at?: string
+          ward_id: string
+        }
+        Update: {
+          added_at?: string | null
+          dismissed_at?: string | null
+          id?: string
+          label?: string
+          recipient_user_id?: string
+          scenario?: NonNullable<Json>
+          sender_user_id?: string | null
+          sent_at?: string
+          ward_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calling_sandbox_received_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calling_sandbox_received_sender_user_id_fkey"
+            columns: ["sender_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calling_sandbox_received_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calling_sandbox_workspaces: {
+        Row: {
+          created_at: string
+          document: NonNullable<Json>
+          id: string
+          updated_at: string
+          user_id: string
+          version: number
+          ward_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          user_id: string
+          version?: number
+          ward_id: string
+        }
+        Update: {
+          created_at?: string
+          document?: NonNullable<Json>
+          id?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+          ward_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calling_sandbox_workspaces_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calling_sandbox_workspaces_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conducting_rotation: {
         Row: {
           cadence: string

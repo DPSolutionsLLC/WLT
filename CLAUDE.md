@@ -1878,6 +1878,19 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   re-reads the Show more rows (defect 108-D1). The Invitees tab's three sections collapse, and **which
   are collapsed is stored on the account** in the `zoom` page view (`collapsed`, default empty, so an
   older saved view opens expanded). A typed search opens every section.
+- **THE CALLING SANDBOX IS THE BISHOPRIC'S, PRIVATE TO EACH MEMBER, AND CHANGES NOTHING REAL —
+  DECIDED 2026-12-03 (ITER-060, migration 110, plans/calling-sandbox.md, slice cs1).** Two tables,
+  **a SELECT policy and no write policy** on both: `calling_sandbox_workspaces` (one versioned JSON
+  document per member, **owner-only, with no bishopric arm**; another member's sandbox is reached
+  only by a sent copy) and `calling_sandbox_received` (sender and recipient only).
+  **`lib/callings/sandbox/store.ts` is the only file that queries either**, with the service role
+  behind `canUseCallingSandbox()` (`calling_sandbox.use`, non-overridable, AND a bishopric calling).
+  The route Zod-validates the whole document, and the store re-parses it on read. A save names its
+  base version, and a stale one is a **409** with a sentence. **Only the first save is audited**
+  (autosave; a private draft is not shared state). **No sandbox file may write `members`,
+  `ward_role_assignments` or `users` or reach `createCalling`/`updateCalling`/`endCalling`**
+  (`tests/lib/callingSandboxSites.test.ts`). The route and permission are `calling_sandbox`, never
+  `callings` (which is ITER-058's admin routes); the tile reads **Callings**.
 - **Address geocoding.** The visit-tracker map needs lat/lng. No geocoding provider is
   chosen. Map view is optional — ship the list view first.
 - **Google Calendar sync** for youth activities needs OAuth and token refresh. ICS

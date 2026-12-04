@@ -269,6 +269,16 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     accent: "rust",
     built: true,
   },
+  {
+    label: "Callings",
+    href: "/calling-sandbox",
+    permission: "calling_sandbox.use",
+    section: "people",
+    blurb: "Try out calling changes on the real ward. Nothing here changes a real calling.",
+    icon: <Users />,
+    accent: "rust",
+    built: true,
+  },
   // ---------------------------------------------------------------------------
   // A LEADER'S OWN TOOLS — P5
   // ---------------------------------------------------------------------------

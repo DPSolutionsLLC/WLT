@@ -260,6 +260,7 @@ export const RELEASED_MODULE_KEYS = [
   "admin",
   "sacrament_ordinances",
   "zoom",
+  "calling_sandbox",
 ] as const;
 export type ReleasedModuleKey = (typeof RELEASED_MODULE_KEYS)[number];
 

@@ -8,6 +8,7 @@ _Last updated: 2026-12-03_
 Items currently being planned or actively worked.
 
 - [ ] ITER-043 — Keep the screen on while the tithing calculator is open → [scope](.iterate/scopes/ITER-043.md) | [plan](plans/tithing-screen-wake-lock.md)
+- [ ] ITER-060 — Callings sandbox on the real roster → [scope](.iterate/scopes/ITER-060.md) | [plan](plans/calling-sandbox.md)
 - [ ] ITER-034 — Youth Support: the module the user actually wants → [scope](.iterate/scopes/ITER-034.md) — **PARKED 2026-08-31**
   _Raised by the user 2026-08-31 after walking 062 and 063, and **this is the destination Phase 8
   has been approximating**. The module is renamed **Youth Support**, because ward and church youth
@@ -121,10 +122,6 @@ Each of these is large or complex enough to tackle on its own.
   list), adds an email-must-match rule with a hand-link fallback and an LCR to-do, and reconciles both
   on the next roster paste. Raised 2026-11-19 walking scenario 105; follows ITER-058._
 
-- [ ] ITER-060 — Callings sandbox on the real roster → [scope](.iterate/scopes/ITER-060.md)
-  _Reason: a new module (P9) porting the prototype's scenario engine with branching onto the real
-  roster, bishopric-only by RLS. Planning tool only — nothing changes a real calling. Follows
-  ITER-058 in priority and shares its LCR calling-text mapping._
 - [ ] ITER-059 — Organization event history (fundraisers, joint org access) → [scope](.iterate/scopes/ITER-059.md)
   _Reason: a new module with its own tables and a new sharing boundary (presidency-only, per-org
   read/write, creator handover with acceptance) enforced by RLS. Depends on knowing current

@@ -240,6 +240,15 @@ export const RELEASED_MODULES = [
       "zoom_general_link_shares",
     ],
   },
+  {
+    key: "calling_sandbox",
+    label: "Calling sandbox",
+    description: "The bishopric's private place to try out calling changes on the real ward.",
+    built: true,
+    permissionPrefixes: ["calling_sandbox."],
+    routePrefixes: ["/calling-sandbox"],
+    tables: ["calling_sandbox_workspaces", "calling_sandbox_received"],
+  },
 ] as const satisfies readonly {
   key: ReleasedModuleKey;
   label: string;

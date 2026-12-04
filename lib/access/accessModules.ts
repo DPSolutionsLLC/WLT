@@ -177,10 +177,14 @@ export const ACCESS_MODULES: readonly AccessModule[] = [
 // WHAT IS DELIBERATELY ABSENT, AND WHY
 // ---------------------------------------------------------------------------
 //
-//   wardAdmin, callings, sacramentAssignments — map onto `admin.*` and `sacrament.*`, which are
+//   wardAdmin, sacramentAssignments — map onto `admin.*` and `sacrament.*`, which are
 //     NON-OVERRIDABLE IN BOTH DIRECTIONS. A request for one would be accepted, approved, written,
 //     and silently have no effect, because `mergeRoleAccess` restores the code default. The
 //     assertion below is what keeps that true if a module is ever edited carelessly.
+//
+//   callings — WLT's is the bishopric's private calling sandbox (ITER-060), `calling_sandbox.*`,
+//     non-overridable in both directions for the same reason. Calling deliberations are
+//     confidential to the bishopric, and migration 110 admits only a bishopric calling.
 //
 //   zoom — WLT has a Zoom module since ITER-051, but its remote links are non-overridable and its
 //     invitee half (ITER-053) is not built, so there is still nothing worth requesting. Revisit

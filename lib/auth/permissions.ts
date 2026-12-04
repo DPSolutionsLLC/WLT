@@ -77,6 +77,9 @@ export const PERMISSIONS = [
   // To Do and My Appointments — a leader's OWN tools (P5). One permission for both tiles.
   "personal_tools.use",
 
+  // The bishopric's private calling sandbox (ITER-060).
+  "calling_sandbox.use",
+
   // Zoom (ITER-051, ITER-053). `view` opens the tile, the reader's own stream remote and the
   // invitee list; managing the five remote links, the join-link pool and the invitees is the
   // bishopric's alone.
@@ -153,6 +156,10 @@ export const ADMIN_PERMISSIONS = PERMISSIONS.filter(
 //            visit_assignments has no write policy, so the route's check is the boundary, and it
 //            writes onto another member's To Do.
 //
+// calling_sandbox.* — the bishopric's private calling sandbox (ITER-060). Calling deliberations are
+//            confidential to the bishopric; a ward override must never widen them. Migration 110
+//            admits only a bishopric calling whatever this list says.
+//
 // audit.view is deliberately NOT locked. It is in ADMIN_PERMISSIONS for the bishopric-equivalence
 // loop, but it grants reading rather than writing, and a ward may legitimately want its secretary
 // to see the audit log.
@@ -161,6 +168,7 @@ export const NON_OVERRIDABLE_PERMISSIONS: readonly KnownPermission[] = PERMISSIO
     permission.startsWith("admin.") ||
     permission.startsWith("sacrament.") ||
     permission.startsWith("planner.") ||
+    permission.startsWith("calling_sandbox.") ||
     permission === "personal_tools.use" ||
     permission === "visits.manage_sharing" ||
     permission === "visits.assign" ||

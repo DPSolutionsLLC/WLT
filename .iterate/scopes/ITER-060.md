@@ -1,7 +1,8 @@
 # ITER-060: Callings sandbox on the real roster
 
 **Type:** Feature
-**Status:** Backlogged
+**Status:** In Progress
+**Plan:** plans/calling-sandbox.md
 **Created:** 2026-11-11
 
 ## Summary
@@ -52,6 +53,13 @@ the roster now exists (ITER-040's paste import).
   item reads the roster's calling text and does not depend on logins being linked.
 
 ## Open Questions
+**ANSWERED 2026-12-03 (planning):** a sent scenario is the receiver's own COPY (the prototype has no
+send feature); a move naming someone or a calling no longer on the ward list is KEPT and flagged,
+skipped on replay; the sandbox offers every ward-list title plus a fixed standard list so vacant
+callings show, unknown titles under "Other"; eligibility rules (gender, adult) apply to known
+callings only, with "show everyone" to override. See plans/calling-sandbox.md D1–D4.
+
+*(Original questions)*
 - How a member who moves out (or a calling that disappears) between pastes affects saved scenarios
   that involved them.
 - Whether "send to another bishopric member" is a copy they own or a shared scenario both can edit
