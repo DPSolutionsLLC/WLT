@@ -17,10 +17,9 @@ import type { SessionUser } from "@/types/domain";
 // P2 — every save names the version it was based on, and a stale one is a 409 with a sentence, so
 // two windows never silently overwrite each other.
 //
-// ONLY THE FIRST SAVE IS AUDITED, deliberately departing from rule 6's "every mutation". The page
-// autosaves after every change, so a row per save would bury the audit log in noise, and the audit
-// log records who did what to SHARED state — a private draft no other person can read is not shared
-// state. Sending a copy (cs4) is shared, and is audited.
+// EVERY SAVE IS AUDITED (rule 6), autosaves included, decided by the user 2026-12-04: the first as
+// calling_sandbox_created, each later one as calling_sandbox_saved. The detail is the version alone —
+// never the document, which names people and planned callings.
 
 async function authorize(user: SessionUser) {
   const supabase = await createServerSupabaseClient();
@@ -61,18 +60,16 @@ export async function PUT(request: Request) {
       createServiceSupabaseClient(),
     );
 
-    if (saved.created) {
-      await writeAuditLog(
-        {
-          wardId: user.wardId,
-          userId: user.id,
-          action: "calling_sandbox_created",
-          module: "calling_sandbox",
-          detail: {},
-        },
-        supabase,
-      );
-    }
+    await writeAuditLog(
+      {
+        wardId: user.wardId,
+        userId: user.id,
+        action: saved.created ? "calling_sandbox_created" : "calling_sandbox_saved",
+        module: "calling_sandbox",
+        detail: { version: saved.version },
+      },
+      supabase,
+    );
 
     return NextResponse.json({ version: saved.version });
   } catch (error) {

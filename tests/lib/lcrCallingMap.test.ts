@@ -3,6 +3,7 @@ import {
   deriveCalling,
   LCR_CALLING_MAP,
   parseLcrCallings,
+  parseLcrCallingsWithDates,
   ROLE_PRECEDENCE,
   type OrganizationForMapping,
 } from "@/lib/callings/lcrCallingMap";
@@ -51,6 +52,31 @@ describe("parseLcrCallings", () => {
   });
 });
 
+
+describe("parseLcrCallingsWithDates", () => {
+  it("keeps the trailing date as an ISO date", () => {
+    expect(parseLcrCallingsWithDates("Ward Clerk (12 Jan 2025)\nBishop (3 Sept 2024)")).toEqual([
+      { title: "Ward Clerk", since: "2025-01-12" },
+      { title: "Bishop", since: "2024-09-03" },
+    ]);
+  });
+
+  it("gives no date when the line has none", () => {
+    expect(parseLcrCallingsWithDates("Primary Teacher")).toEqual([{ title: "Primary Teacher", since: null }]);
+  });
+
+  it("strips a malformed group but keeps no date from it", () => {
+    expect(parseLcrCallingsWithDates("Ward Clerk (soon)\nBishop (31 Feb 2025)\nAccompanist (12 Foo 2025)")).toEqual([
+      { title: "Ward Clerk", since: null },
+      { title: "Bishop", since: null },
+      { title: "Accompanist", since: null },
+    ]);
+  });
+
+  it("reads null as no callings", () => {
+    expect(parseLcrCallingsWithDates(null)).toEqual([]);
+  });
+});
 describe("deriveCalling", () => {
   it("maps an exact title, with the counselor's position", () => {
     expect(deriveCalling(["Bishopric Second Counselor"], ORGANIZATIONS)).toMatchObject({

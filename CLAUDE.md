@@ -1886,11 +1886,20 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   **`lib/callings/sandbox/store.ts` is the only file that queries either**, with the service role
   behind `canUseCallingSandbox()` (`calling_sandbox.use`, non-overridable, AND a bishopric calling).
   The route Zod-validates the whole document, and the store re-parses it on read. A save names its
-  base version, and a stale one is a **409** with a sentence. **Only the first save is audited**
-  (autosave; a private draft is not shared state). **No sandbox file may write `members`,
+  base version, and a stale one is a **409** with a sentence. **Every save is audited, autosaves
+  included** (decided 2026-12-04): `calling_sandbox_created` then `calling_sandbox_saved`, detail
+  `{ version }` only, never the document. **No sandbox file may write `members`,
   `ward_role_assignments` or `users` or reach `createCalling`/`updateCalling`/`endCalling`**
   (`tests/lib/callingSandboxSites.test.ts`). The route and permission are `calling_sandbox`, never
   `callings` (which is ITER-058's admin routes); the tile reads **Callings**.
+  **cs2 (engine, pure): a calling is a SEAT and a person may hold SEVERAL.** A standard single-seat
+  title is its own id; every other held seat is `title|memberId` (`lib/callings/sandbox/baseline.ts`).
+  The draft is occupancy (seat → person) plus holdings, and a move vacates the person's one draft seat
+  only when they hold exactly one — holding several, the new calling is ADDED
+  (`fromCallingIdFor()`); a displaced person joins the member pool only when they now hold nothing.
+  **D2: a move naming somebody or a seat no longer on the ward list is SKIPPED on replay and kept,
+  never deleted.** Seat ids allow any printable character (LCR has "Trek Manager/Scheduler"). Every
+  action is a pure reducer in `workspaceActions.ts`; a refused one returns the same workspace.
 - **Address geocoding.** The visit-tracker map needs lat/lng. No geocoding provider is
   chosen. Map view is optional — ship the list view first.
 - **Google Calendar sync** for youth activities needs OAuth and token refresh. ICS

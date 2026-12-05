@@ -8,6 +8,13 @@ import type { SessionUser } from "@/types/domain";
 // Every send button pressed is recorded, never the window opening (D3), and quick taps never make
 // two share rows.
 
+// jsdom has no canvas, so qrcode cannot draw here; the file name helper stays real.
+vi.mock("@/lib/zoom/joinLinkQr", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/zoom/joinLinkQr")>()),
+  urlQrDataUri: vi.fn(async () => "data:image/png;base64,c2NyZWVu"),
+  urlQrPrintDataUri: vi.fn(async () => "data:image/png;base64,cHJpbnQ="),
+}));
+
 const GENERAL_URL = "https://us06web.zoom.us/webinar/register/WN_component";
 const LINK_ID = "11111111-1111-4111-8111-111111111111";
 const SHARE_ID = "22222222-2222-4222-8222-222222222222";

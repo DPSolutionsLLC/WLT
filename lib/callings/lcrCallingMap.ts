@@ -82,11 +82,56 @@ export function normalizeTitle(title: string): string {
 // carry a trailing date group, "Ward Clerk (12 Jan 2025)", which is stripped so one parser serves
 // all three.
 export function parseLcrCallings(text: string | null): string[] {
+  return parseLcrCallingsWithDates(text).map((entry) => entry.title);
+}
+
+export type LcrCallingWithDate = { title: string; since: string | null };
+
+const LCR_MONTHS: Readonly<Record<string, number>> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  sept: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+
+// "12 Jan 2025" → "2025-01-12". Anything else, including an impossible day, is null: a date that
+// does not parse is shown as no date rather than a guessed one.
+function parseLcrDate(text: string): string | null {
+  const match = /^(\d{1,2}) ([A-Za-z]+)\.? (\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const month = LCR_MONTHS[match[2].toLowerCase()];
+  if (month === undefined) return null;
+  const day = Number(match[1]);
+  const year = Number(match[3]);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day < 1 || day > daysInMonth) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+// The same parse as parseLcrCallings, keeping the trailing date group when LCR gave one. The
+// calling sandbox (ITER-060) reads it to show how long somebody has held a calling.
+export function parseLcrCallingsWithDates(text: string | null): LcrCallingWithDate[] {
   if (!text) return [];
   return text
     .split("\n")
-    .map((line) => normalizeTitle(line).replace(/\s*\([^)]*\)$/, ""))
-    .filter((title) => title.length > 0);
+    .map((line) => {
+      const normalized = normalizeTitle(line);
+      const group = /\s*\(([^)]*)\)$/.exec(normalized);
+      return {
+        title: group ? normalized.slice(0, group.index) : normalized,
+        since: group ? parseLcrDate(group[1]) : null,
+      };
+    })
+    .filter((entry) => entry.title.length > 0);
 }
 
 export type OrganizationForMapping = { id: string; type: OrganizationType };

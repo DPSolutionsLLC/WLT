@@ -74,3 +74,30 @@ export type SandboxBaseline = {
 };
 
 export type SavedWorkspace = { document: SandboxWorkspace | null; version: number };
+
+// A pool row: an open seat or a person without a calling. `open` still needs a decision; `accepted`
+// is "ok for now". A ripple the engine made carries the sentence saying why (`reason`).
+export type SandboxPoolEntry = { status: "open" | "accepted"; reason: string | null };
+
+// D2: a move or starting point naming somebody or a seat no longer on the ward list. It stays in the
+// scenario and is not applied. `eventId` is null for a starting point (a root or person root).
+export type SandboxSkipped = {
+  eventId: string | null;
+  key: string;
+  reason: "person_gone" | "calling_gone";
+};
+
+export type SandboxReplay = {
+  occupancy: Record<string, string | null>;
+  holdings: Record<string, string[]>;
+  vacantPool: Record<string, SandboxPoolEntry>;
+  memberPool: Record<string, SandboxPoolEntry>;
+  skipped: SandboxSkipped[];
+};
+
+export type SandboxCandidate = {
+  personId: string;
+  name: string;
+  draftSeatIds: string[];
+  tenureMonths: number | null;
+};

@@ -59,7 +59,7 @@ export async function readWorkspace(
   return { document: parseStoredWorkspace(data.document, { wardId, userId }), version: data.version };
 }
 
-// Returns the new version, and whether this save created the document (the route audits only that).
+// Returns the new version, and whether this save created the document (the route names its audit row by it).
 export async function saveWorkspace(
   params: { wardId: string; userId: string; baseVersion: number; document: SandboxWorkspace },
   service: Client,

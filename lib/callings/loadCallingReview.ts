@@ -24,9 +24,10 @@ import { MEMBER_STATUSES, type MemberStatus } from "@/types/domain";
 // write to `user_member_links`. EVERY QUERY HERE FILTERS ON `ward_id` (CLAUDE.md rule 1), because
 // the service role would otherwise read every ward.
 //
-// `members.callings` is read here and NOWHERE ELSE for a calling: "every 'who holds this role'
+// `members.callings` is read here and NOWHERE ELSE for an APP calling: "every 'who holds this role'
 // query reads callings" (ward-callings-model). The review is the one place the roster's text is
-// compared with the app.
+// compared with the app. The calling sandbox (lib/callings/sandbox/loadBaseline.ts) also reads it,
+// for planning only, and grants nothing.
 
 export type CallingReviewData = {
   rows: CallingReviewRow[];

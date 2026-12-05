@@ -13,11 +13,16 @@ export const MAX_SANDBOX_BRANCHES = 200;
 export const MAX_SANDBOX_CUSTOM_CALLINGS = 200;
 const MAX_SANDBOX_LIST = 500;
 
+// A seat id is an LCR title, or `title|memberId` (P5), and LCR titles carry "/", "-" and more
+// ("Trek Manager/Scheduler"), so any printable character is allowed. A title is at most 200
+// characters, and the member-keyed form adds 37.
+export const MAX_SANDBOX_ID_LENGTH = 260;
+
 const sandboxIdSchema = z
   .string()
   .min(1)
-  .max(120)
-  .regex(/^[\w|:. -]+$/, "That sandbox id has characters it cannot hold.");
+  .max(MAX_SANDBOX_ID_LENGTH)
+  .regex(/^[^\p{Cc}]+$/u, "That sandbox id has characters it cannot hold.");
 
 const labelSchema = z.string().trim().min(1, "Give it a name.").max(200, "Names can be at most 200 characters.");
 

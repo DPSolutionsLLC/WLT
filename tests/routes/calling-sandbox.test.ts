@@ -48,14 +48,14 @@ async function putWorkspace(body: unknown) {
 describe("/api/calling-sandbox/workspace", () => {
   let fixtures: Fixtures;
 
-  async function createdAuditCount(): Promise<number> {
-    const { count, error } = await fixtures.service
+  async function auditDetails(action: string): Promise<unknown[]> {
+    const { data, error } = await fixtures.service
       .from("audit_log")
-      .select("id", { count: "exact", head: true })
+      .select("detail")
       .eq("ward_id", fixtures.wardAId)
-      .eq("action", "calling_sandbox_created");
+      .eq("action", action);
     if (error) throw new Error(error.message);
-    return count ?? 0;
+    return (data ?? []).map((row) => row.detail);
   }
 
   beforeAll(async () => {
@@ -80,15 +80,17 @@ describe("/api/calling-sandbox/workspace", () => {
 
     const created = await putWorkspace({ baseVersion: 0, document: validDocument() });
     expect(created).toEqual({ status: 200, body: { version: 1 } });
-    expect(await createdAuditCount()).toBe(1);
+    expect(await auditDetails("calling_sandbox_created")).toEqual([{ version: 1 }]);
 
     const updated = await putWorkspace({ baseVersion: 1, document: validDocument("Renamed") });
     expect(updated).toEqual({ status: 200, body: { version: 2 } });
-    expect(await createdAuditCount()).toBe(1);
+    expect(await auditDetails("calling_sandbox_created")).toEqual([{ version: 1 }]);
+    expect(await auditDetails("calling_sandbox_saved")).toEqual([{ version: 2 }]);
 
     const stale = await putWorkspace({ baseVersion: 1, document: validDocument("Other tab") });
     expect(stale.status).toBe(409);
     expect(stale.body).toEqual({ error: CONFLICT });
+    expect(await auditDetails("calling_sandbox_saved")).toEqual([{ version: 2 }]);
 
     const read = await getWorkspace();
     expect(read.status).toBe(200);
