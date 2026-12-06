@@ -35,7 +35,8 @@ another module.** It writes only its own two tables.
   is **skipped** and shown as "No longer on the ward list". Nothing the user wrote is lost.
 - **D3 — The callings offered are the ward list plus a standard list.** Every calling title on the
   ward list, plus a fixed list of standard ward callings so vacant ones still show as open. A title
-  the app does not recognise still appears, under the organization **"Other"**.
+  the app does not recognise still appears, under the organization its title starts with
+  ("Primary Teacher" under Primary), otherwise under **"Other"** (decided walking scenario 110).
 - **D4 — Eligibility rules for known callings.** The standard list carries gender and adult-only
   rules where they matter, read against the roster's `gender` and `category`. Unknown titles allow
   anyone. The prototype's "show everyone" switch overrides the rules.
@@ -625,7 +626,8 @@ type SandboxMember = {
 4. Every standard title with no holder gets one vacant seat, `id = title`.
 5. **Per seat:**
    - `org`, `gender`, `adultOnly` and `reportsTo` come from the standard entry.
-   - Without a standard entry: `org: "Other"`, `gender: "any"`, `adultOnly: false`,
+   - Without a standard entry: `org` is the standard organization the title starts with (then a
+     space), otherwise `"Other"`; `gender: "any"`, `adultOnly: false`,
      `reportsTo: null`. Count these in `unknownTitleCount` (distinct titles).
    - `reportsTo` names the parent's **title id**. It only resolves when the parent is single-seat,
      which is true for every `reportsTo` in the catalog.
@@ -908,7 +910,10 @@ Rebuild spec §4 "Plan box" and §3 "Scenarios browser" / "Lock dialog" verbatim
 **Changes**
 - **Skipped moves (D2):** a move that replay `skipped` still renders in its place, struck through,
   with "No longer on the ward list" (`person_gone`) or "This calling is no longer on the ward list"
-  (`calling_gone`). It stays cuttable.
+  (`calling_gone`). It stays cuttable. A moved-out person is still named on the line; the baseline
+  keeps former members by name only (decided walking scenario 110).
+- **Scenario names:** a parked or cut scenario's default name lists its decided pairs first
+  ("Dana Whitmore → Bishop"), then its open callings (`scenarioSummary()`, decided walking scenario 110).
 - **Finalized note (P8):** "Saved as a draft plan. Only you can see it."
 - **`canFinalize`** also requires no skipped events in the live scenario, with the note "N moves
   name someone or a calling no longer on the ward list — change or cut them first."

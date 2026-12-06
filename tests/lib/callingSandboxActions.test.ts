@@ -37,6 +37,7 @@ function row(id: string, firstName: string, callings: string | null, overrides: 
 }
 
 const BASELINE = buildBaseline({
+  formerMembers: [],
   members: [
     row("m-bishop", "Arlo", "Bishop"),
     row("m-c1", "Bram", "Bishopric First Counselor"),
@@ -207,6 +208,17 @@ describe("cutAt", () => {
 });
 
 describe("branches", () => {
+  it("names a parked scenario for its decided pairs as well as its open callings (decided walking scenario 110)", () => {
+    const context = makeContext();
+    const planned = addPlannedStart(toggleRoot(emptyWorkspace(context.newId), context, "Ward Clerk"), context, "Bishop", "m-c1");
+    const forked = cutAt(startSandbox(planned, context), context, 0, true, true);
+    const child = forked.branches[0];
+    const withMove = resolveCalling(forked, context, "Ward Clerk", "m-new");
+    const resumed = resumeBranch(withMove, context, child.id);
+    const parkedLive = resumed.branches.find((branch) => branch.id === forked.live.id);
+    expect(parkedLive?.label).toBe("Bram Example → Bishop + Ward Clerk — parked here");
+  });
+
   it("parks the live scenario under its own id when resuming, so its children stay nested (bug 1)", () => {
     const context = makeContext();
     const forked = cutAt(startedWith(context, ["Bishop", "m-new"]), context, 0, false, true);

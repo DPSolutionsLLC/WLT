@@ -3,6 +3,7 @@ import type {
   SandboxCalling,
   SandboxCandidate,
   SandboxEvent,
+  SandboxFormerMember,
   SandboxMember,
   SandboxPoolEntry,
   SandboxReplay,
@@ -32,6 +33,7 @@ import type {
 export type SandboxIndex = {
   callings: ReadonlyMap<string, SandboxCalling>;
   members: ReadonlyMap<string, SandboxMember>;
+  formerMembers: ReadonlyMap<string, SandboxFormerMember>;
   allCallings: readonly SandboxCalling[];
   baseline: SandboxBaseline;
 };
@@ -45,6 +47,7 @@ export function indexSandbox(baseline: SandboxBaseline, customCallings: readonly
   return {
     callings: new Map(allCallings.map((calling) => [calling.id, calling])),
     members: new Map(baseline.members.map((member) => [member.id, member])),
+    formerMembers: new Map(baseline.formerMembers.map((member) => [member.id, member])),
     allCallings,
     baseline,
   };
@@ -52,6 +55,12 @@ export function indexSandbox(baseline: SandboxBaseline, customCallings: readonly
 
 export function callingTitle(index: SandboxIndex, callingId: string): string {
   return index.callings.get(callingId)?.title ?? callingId;
+}
+
+// A member who has left the ward list is still known by name, so a saved move keeps saying who.
+// Null only when the id names nobody the ward has ever had.
+export function knownPerson(index: SandboxIndex, personId: string): { name: string; firstName: string } | null {
+  return index.members.get(personId) ?? index.formerMembers.get(personId) ?? null;
 }
 
 export function isEligible(member: SandboxMember | undefined, calling: SandboxCalling | undefined): boolean {
@@ -232,11 +241,21 @@ export function matchingScenarios(
   });
 }
 
-export function rootsSummary(index: SandboxIndex, roots: readonly string[]): string {
-  const titles = roots.map((root) => callingTitle(index, root));
-  if (titles.length === 0) return "Scenario";
-  if (titles.length <= 2) return titles.join(" + ");
-  return `${titles[0]} +${titles.length - 1} more`;
+// The decided pairs first, then the callings still open (decided walking scenario 110: a parked
+// scenario named only for its open callings left out its main move).
+export function scenarioSummary(
+  index: SandboxIndex,
+  scenario: Pick<SandboxScenario, "roots" | "plannedStarts">,
+): string {
+  const pairs = scenario.plannedStarts.map((start) => {
+    const title = callingTitle(index, start.callingId);
+    const person = knownPerson(index, start.personId);
+    return person ? `${person.name} → ${title}` : title;
+  });
+  const parts = [...pairs, ...scenario.roots.map((root) => callingTitle(index, root))];
+  if (parts.length === 0) return "Scenario";
+  if (parts.length <= 2) return parts.join(" + ");
+  return `${parts[0]} +${parts.length - 1} more`;
 }
 
 // P9: a picker over the whole ward renders at most 50 rows; `total` says how many matched.

@@ -21,6 +21,12 @@ Callings first and then deliberately reused its pattern for Ministering.
 Scenario branching and parking, a "From the Agenda" queue, draft→active promotion, and a
 two-confirmation removal (a second bishopric member confirms). Parent/child scenario lineage.
 
+**Built by ITER-060 — see [calling-sandbox.md](calling-sandbox.md).** Its P1: the "From the Agenda"
+queue (with its draft→active promotion and two-confirmation removal) is **not built**; its "(n)" count
+badges moved onto the Step 1 chips. **For the Ministering sandbox:** reuse the workspace, undo,
+autosave and branch machinery (`workspaceActions.ts`' branch and cut reducers, the store's versioned
+document, the screen's `dispatch`), not `engine.ts`, which is specific to calling seats and people.
+
 ## Ministering
 
 Compiles a graph from the LCR export's **free-text "who ministers to me" field** — the reverse

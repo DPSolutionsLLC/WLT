@@ -1900,6 +1900,12 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   **D2: a move naming somebody or a seat no longer on the ward list is SKIPPED on replay and kept,
   never deleted.** Seat ids allow any printable character (LCR has "Trek Manager/Scheduler"). Every
   action is a pure reducer in `workspaceActions.ts`; a refused one returns the same workspace.
+  **cs3 (screens, 2026-12-05): a moved-out member is known BY NAME ONLY** (`baseline.formerMembers`,
+  read through `knownPerson()`), so a skipped move names them while nothing can offer, pick or
+  propose them (decided walking scenario 110). **An unknown title files under the organization its
+  name starts with** (`orgForUnknownTitle()`), otherwise Other. **A parked or cut scenario is named
+  by `scenarioSummary()`** — decided pairs first, then the roots. Autosave is debounced, and a 409
+  stops saving until Reload; it never overwrites.
 - **Address geocoding.** The visit-tracker map needs lat/lng. No geocoding provider is
   chosen. Map view is optional — ship the list view first.
 - **Google Calendar sync** for youth activities needs OAuth and token refresh. ICS

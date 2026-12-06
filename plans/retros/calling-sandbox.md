@@ -17,6 +17,18 @@ files:
   - lib/callings/sandbox/workspaceActions.ts
   - lib/callings/lcrCallingMap.ts
   - lib/validation/callingSandbox.ts
+  - lib/callings/sandbox/display.ts
+  - app/(app)/calling-sandbox/StepOnePanel.tsx
+  - app/(app)/calling-sandbox/PoolsPanel.tsx
+  - app/(app)/calling-sandbox/PlanPanel.tsx
+  - app/(app)/calling-sandbox/BranchesPanel.tsx
+  - app/(app)/calling-sandbox/ScenariosBrowser.tsx
+  - app/(app)/calling-sandbox/CallingListPicker.tsx
+  - app/(app)/calling-sandbox/CountPopover.tsx
+  - app/(app)/calling-sandbox/CustomCallingsPanel.tsx
+  - app/(app)/calling-sandbox/LockDialog.tsx
+  - app/(app)/calling-sandbox/ReceivedScenariosPanel.tsx
+  - app/(app)/calling-sandbox/TenureBadge.tsx
   - app/api/calling-sandbox/workspace/route.ts
   - app/(app)/calling-sandbox/page.tsx
   - app/(app)/calling-sandbox/CallingSandboxScreen.tsx
@@ -77,3 +89,31 @@ Files: `lib/callings/sandbox/standardCallings.ts`, `baseline.ts`, `engine.ts`,
   `QrCodeFigure` needs the same mock.
 - `addReceivedScenario` was deferred to cs4, where the received shape (scenario plus its custom
   callings) is decided.
+
+## cs3 — the screens
+Files: `CallingSandboxScreen.tsx` (root: undo/redo capped at 100, 800 ms debounced autosave, 409 →
+"changed in another window" with Reload and no further saves), one panel per prototype region
+(`StepOnePanel`, `PoolsPanel`, `PlanPanel`, `BranchesPanel`, `ScenariosBrowser`, `CountPopover`,
+`LockDialog`, `CustomCallingsPanel`, `ReceivedScenariosPanel` as cs4's placeholder, `TenureBadge`,
+`CallingListPicker`), and `lib/callings/sandbox/display.ts` for every name and label the panels
+show. Scenario 110 seeds a started sandbox with a parked branch and a stale move; walked by Claude
+2026-12-04 at 375px, with every write read back with the service role.
+
+- **The walk found two layout defects and five checklist errors.** 110-D1: a saved branch's name
+  field shrank to 26px beside Resume and Delete (fixed with `basis-full` on phones). 110-D2: a long
+  Step 1 chip wrapped its ✕ to a second line (fixed by moving the ✕ outside the wrapping span). The
+  checklist had been written from the plan, and five lines described states the app does not reach
+  (e.g. "after cutting, Finalize is enabled": the cut calling reopens as needing attention).
+- **Decided reviewing the walk (2026-12-05):** a moved-out member is loaded **by name only**
+  (`SandboxFormerMember`, `buildBaseline`'s required `formerMembers`), so a stale move names them and
+  they are never offered; an unknown title starting with an organization's name **files under that
+  organization** (`orgForUnknownTitle()`), otherwise Other; and a parked or cut scenario's name
+  **leads with its decided pairs** (`scenarioSummary()`, "Dana Whitmore → Bishop + …").
+- **Test regexes written through a shell lost their backslashes.** `/^Dane Example\s*to\s*/` landed
+  as `/^Dane Examples*tos*/`, which matched only by luck. Write test files with the editor, never
+  through a `node -e` or heredoc string, and treat a regex that "still passes" after an escape-heavy
+  edit as unproven.
+- **A debounced autosave merges quick actions into one save**, so the audit shows one
+  `calling_sandbox_saved` per pause, not per click. That is consistent with "every save is audited".
+- **Not walked:** a non-409 save failure (needs the network cut mid-save), and Q3's scenario name in
+  the browser (unit test only).

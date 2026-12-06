@@ -3,7 +3,7 @@ import {
   fromCallingIdFor,
   indexSandbox,
   replay,
-  rootsSummary,
+  scenarioSummary,
   type SandboxIndex,
 } from "@/lib/callings/sandbox/engine";
 import type {
@@ -30,6 +30,11 @@ export type SandboxActionContext = {
   baseline: SandboxBaseline;
   newId: (prefix: string) => string;
 };
+
+// What a screen hands to its dispatcher: one reducer call, closed over its arguments. The dispatcher
+// returns the new workspace so a caller can read what the action made (a new custom calling's id).
+export type SandboxAction = (workspace: SandboxWorkspace, context: SandboxActionContext) => SandboxWorkspace;
+export type SandboxDispatch = (action: SandboxAction) => SandboxWorkspace;
 
 export const DEFAULT_SCENARIO_LABEL = "Scenario";
 const DEFAULT_CUSTOM_ORG = "Custom";
@@ -101,7 +106,7 @@ function hasMoves(scenario: SandboxScenario): boolean {
 function parked(workspace: SandboxWorkspace, index: SandboxIndex): SandboxScenario {
   const label =
     workspace.live.label === DEFAULT_SCENARIO_LABEL
-      ? boundedLabel(`${rootsSummary(index, workspace.live.roots)} — parked here`)
+      ? boundedLabel(`${scenarioSummary(index, workspace.live)} — parked here`)
       : workspace.live.label;
   return { ...workspace.live, label };
 }
@@ -268,7 +273,7 @@ export function unlock(workspace: SandboxWorkspace): SandboxWorkspace {
 }
 
 function cutLabel(index: SandboxIndex, live: SandboxScenario, cutEvent: SandboxEvent): string {
-  const summary = rootsSummary(index, live.roots);
+  const summary = scenarioSummary(index, live);
   if (cutEvent.type === "assign") return `${summary} — diverges at ${callingTitle(index, cutEvent.callingId)}`;
   if (cutEvent.poolKind === "calling") return `${summary} — diverges at ${callingTitle(index, cutEvent.key)}`;
   return `${summary} — diverges here`;

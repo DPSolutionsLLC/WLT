@@ -1,6 +1,6 @@
 {
   "generatedFrom": "testing/scenarios",
-  "scenarioCount": 108,
+  "scenarioCount": 109,
   "scenarios": [
     {
       "id": "admin:scenario-067-asking-for-a-permission",
@@ -1025,6 +1025,48 @@
         "Both light and dark: \"No meeting\" is readable and does not look like a disabled control"
       ],
       "seedCommand": "npm run seed -- calendar/scenario-015-no-meeting-sundays"
+    },
+    {
+      "id": "callings:scenario-110-calling-sandbox",
+      "path": "callings/scenario-110-calling-sandbox",
+      "name": "Calling sandbox on a seeded ward",
+      "scope": "ITER-060",
+      "part": 1,
+      "tags": [
+        "callings",
+        "full",
+        "phone",
+        "security"
+      ],
+      "prerequisites": "none",
+      "purpose": "Walks the whole calling sandbox on a realistic ward: Step 1, the pools and their ripples, the\nmulti-calling rule, tenure badges, cutting the timeline, branches, the Scenarios browser, finalize\nand the lock, autosave and its 409. The unit, RLS and route tests prove the engine and the boundary;\nthis proves the prototype's flow survives on the real roster size at phone width. Seeding gives a\n60-member ward with vacancies, a many-holder title, a two-calling member and a stale move instantly.\n\nCovers ITER-060 slice cs3 (plans/calling-sandbox.md Tasks 8–11). Sending a copy is scenario 111 (cs4).",
+      "checklist": [
+        "The Callings tile is on the bishop's dashboard and absent from the clerk's; `/calling-sandbox` as the clerk shows \"The calling sandbox is for the bishop and his counselors.\"",
+        "The saved sandbox reopens started, with \"Scenarios (2)\" in the header and the branch nested under the LIVE scenario in the browser",
+        "The Ruth Calder move is struck through with \"No longer on the ward list\"; Finalize is disabled with \"1 move names someone or a calling no longer on the ward list — change or cut it first.\"",
+        "Assigning Fay Holden released Nora Quill and Olive Reyes into Members without a calling as \"ok for now\" with \"released — Primary President changed\", and opened their seats with \"opened — Primary President changed\"",
+        "After cutting the Ruth move, Finalize is enabled; once finalized the note reads \"Saved as a draft plan. Only you can see it.\" and clicking a move opens \"This scenario is locked\"",
+        "Undo and Redo step back and forward one action each; Undo is disabled with nothing to undo",
+        "Step 1 Browse all lists callings under organization headings; Primary President shows *Vacant*; \"Ward Bulletin Editor\" sits under **Other**; each Primary Teacher row names its holder",
+        "Bishop + (add person) + Dana Whitmore gives an Already decided chip \"Dana Whitmore → Bishop\"; the button reads \"Start sandbox with 3 starting points\"",
+        "Calling Dana as Bishop releases both counselors' seats (\"opened — Bishop changed\")",
+        "The Relief Society President picker lists only women until **show everyone** is on, and the switch is still on after a reload (stored in the `calling_sandbox` page view)",
+        "Paul Nguyen's picker row reads \"Also holds: Ward Clerk, Sunday School Teacher\", and after assigning him he still holds both (his row's Currently line in another picker lists three)",
+        "Gwen Albright shows a gold \"4 mo in calling\" badge with a warning mark",
+        "A picker with more than 50 matches ends \"Showing 50 of N — type to narrow\"",
+        "A branch rename is one undo step; Resume parks the live scenario under its own id, and its children stay nested in the browser",
+        "Start over needs a second tap reading \"Confirm?\", and Undo brings everything back",
+        "After a reload everything is still there; the header shows \"Saved\" after each change",
+        "The second-tab-then-first-tab save shows \"This sandbox changed in another window. Reload to see the latest.\" with a **Reload** button, and the first tab stops saving",
+        "Each save writes one `calling_sandbox_saved` audit row whose detail is `{ version }` only",
+        "No row in `members`, `ward_role_assignments` or `users` changed during the walk (compare counts and `updated_at` before and after)",
+        "No horizontal overflow at 375px; every button is at least 44×44; no raw member id on screen",
+        "The landing reads clearly at 375px with real-size lists, and the organization headings make Browse all scannable",
+        "The pools' \"needs attention\" and \"ok for now\" rows are easy to tell apart, in light and dark",
+        "The point menu's wording makes clear what a cut keeps and what it discards",
+        "It feels like the prototype's sandbox to work in"
+      ],
+      "seedCommand": "npm run seed -- callings/scenario-110-calling-sandbox"
     },
     {
       "id": "music:scenario-036-choosing-hymns-for-a-sunday-with-topics",
@@ -2638,6 +2680,7 @@
         "Sister Kim and Sister Lee appear together on Who's Next with a \"Missionary\" chip and a \"with …\" line; Elder Park does not appear anywhere but People & bishopric and History (where his S3 talk is under his name)",
         "Searching \"missionary\", \"kim\" and \"sister kim\" finds Sister Kim; \"north\" finds Elder Park once he is active again",
         "Adding \"Elder Park\" offers **Make active**; accepting brings him back on Who's Next with his past talk counted, and creates no second record (read `planner_documents` back: one `people` row named \"Elder Park\")",
+        "With the Area box left empty, Make active keeps his stored area; with an area typed, it replaces it",
         "Adding \"Sister Kim\" again is refused with a sentence and writes nothing",
         "From Sister Kim's window, with \"Add Sister Lee as well\" ticked, **Place on Sunday** on S1 fills both talks in one save; one Undo removes both",
         "On S2 (one open slot) Sister Lee is skipped and named in the toast; Sister Kim is placed and the window closes",
@@ -2646,7 +2689,7 @@
         "Do Not Ask refuses Sister Kim with \"Do Not Ask isn't used for missionaries…\" and writes nothing; the person window shows no hold control",
         "Saving Message recipients leaves `missionaryPhone` on `settings/contacts` (read it back)",
         "S4 still reads \"✓ Exec sec sent\", not \"changed since sent\", and opening the page changes no stored document",
-        "Marking Sister Lee inactive while the counselor has Who's Next open removes her there without a reload; she stays dimmed on People & bishopric with **Make active**, and her talk stays in History",
+        "Marking Sister Lee inactive while the counselor has Who's Next open removes her there without a reload, and Sister Kim's \"with Sister Lee\" line goes with her; she stays dimmed on People & bishopric with **Make active**, and her talk already placed on S1 stays there and still saves",
         "There is no **Remove** button on any missionary row",
         "No horizontal overflow at 375px, in light and in dark",
         "A real program printed with missionaries on it reads right",

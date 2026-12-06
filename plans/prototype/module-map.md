@@ -52,7 +52,7 @@ means nothing.
 | Prayer Items (Prayer Focus) | — | **NEW** | Council-scoped, tied to agenda item status |
 | Youth Support | `/youth` + 6 sub-routes | **RESKIN** | WLT is ahead; 2 small adoptions — §2.8 |
 | Visits | `/visits` + 2 sub-routes | **RESKIN+** | 3 new behaviours — §2.9 |
-| Callings (sandbox) | — | **NEW** | Scenario engine with branching |
+| Callings (sandbox) | — | **NEW** | Scenario engine with branching. **Built (ITER-060, plans/calling-sandbox.md):** on the real roster, bishopric only, one private sandbox each, saved; the agenda queue is not built (P1) |
 | Ministering Sandbox | — | **NEW** | Compiles a graph from LCR free-text |
 | Calling Requests | — | **NEW** | Fill/release pipeline |
 
@@ -682,6 +682,7 @@ says so at the Topics row, because the next reader will wonder whether rule 3 wa
 | My Appointments | ~~Flat list + `showPast`~~ → **day-grouped, each day collapsible, Expand/Collapse all, `showPast`, remembered per user** — changed by the user walking scenario 077, 2026-09-24 | — | ✓ **built** |
 | Receipts | Tabs (`submit`…) + `viewAs` | — | ✓ |
 | Access Control | Tabs + multi-expand `Set` | — | — |
+| Callings (sandbox) | **Two modes** (`started`): the Step 1 landing, then two pools + the plan box. Pools are **single-open** rows (one vacant row and one member row open at a time, independently); the plan box is **single-open** move rows, each with a two-step point menu. The Scenarios browser, count popover and lock dialog are **modal windows**. **WLT, ITER-060 cs3:** unchanged, and each window closes only itself (100-D1) | — | — |
 | Ministering | `viewMode` + multi-expand `Set` | — | ✓ |
 | Ward Import | `viewMode` history/roster/corrections + selection `Set`s | — | — |
 | Tithing Calc | Tabs (`entry`…) | — | ✓ |

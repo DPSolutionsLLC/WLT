@@ -8,7 +8,8 @@ import {
   PICKER_CANDIDATE_LIMIT,
   pickerCandidates,
   replay,
-  rootsSummary,
+  knownPerson,
+  scenarioSummary,
   traceChain,
 } from "@/lib/callings/sandbox/engine";
 import type { SandboxEvent, SandboxScenario } from "@/lib/callings/sandbox/types";
@@ -21,6 +22,7 @@ function row(id: string, firstName: string, callings: string | null, overrides: 
 }
 
 const BASELINE = buildBaseline({
+  formerMembers: [],
   members: [
     row("m-bishop", "Arlo", "Bishop"),
     row("m-c1", "Bram", "Bishopric First Counselor"),
@@ -193,6 +195,7 @@ describe("isEligible", () => {
 describe("pickerCandidates", () => {
   it("caps at 50 rows and reports the total", () => {
     const big = buildBaseline({
+      formerMembers: [],
       members: Array.from({ length: 60 }, (_, position) => row(`m-${String(position).padStart(2, "0")}`, `Person${position}`, null)),
       today: "2026-12-03",
     });
@@ -212,7 +215,7 @@ describe("pickerCandidates", () => {
   });
 
   it("shows tenure only for somebody holding one calling they held at the paste", () => {
-    const dated = buildBaseline({ members: [row("m-1", "Ivo", "Ward Clerk (1 Dec 2025)")], today: "2026-12-03" });
+    const dated = buildBaseline({ formerMembers: [], members: [row("m-1", "Ivo", "Ward Clerk (1 Dec 2025)")], today: "2026-12-03" });
     const index = indexSandbox(dated, []);
     const [candidate] = pickerCandidates(index, replay(index, scenario()), "Bishop", { eligibleOnly: true, search: "" }).rows;
     expect(candidate).toMatchObject({ personId: "m-1", draftSeatIds: ["Ward Clerk"], tenureMonths: 12 });
@@ -233,7 +236,7 @@ describe("matchingScenarios", () => {
   });
 });
 
-describe("traceChain and rootsSummary", () => {
+describe("traceChain and scenarioSummary", () => {
   it("follows moves linked through a shared calling or person", () => {
     const moves = [
       { callingId: "Bishop", personId: "m-c1", fromCallingId: "Bishopric First Counselor" },
@@ -246,8 +249,27 @@ describe("traceChain and rootsSummary", () => {
   });
 
   it("summarises the starting points", () => {
-    expect(rootsSummary(INDEX, [])).toBe("Scenario");
-    expect(rootsSummary(INDEX, ["Bishop", "Ward Clerk"])).toBe("Bishop + Ward Clerk");
-    expect(rootsSummary(INDEX, ["Bishop", "Ward Clerk", "Accompanist"])).toBe("Bishop +2 more");
+    expect(scenarioSummary(INDEX, { roots: [], plannedStarts: [] })).toBe("Scenario");
+    expect(scenarioSummary(INDEX, { roots: ["Bishop", "Ward Clerk"], plannedStarts: [] })).toBe("Bishop + Ward Clerk");
+    expect(scenarioSummary(INDEX, { roots: ["Bishop", "Ward Clerk", "Accompanist"], plannedStarts: [] })).toBe("Bishop +2 more");
+  });
+
+  it("names the decided pairs first (decided walking scenario 110)", () => {
+    const plannedStarts = [{ callingId: "Bishop", personId: "m-c1" }];
+    expect(scenarioSummary(INDEX, { roots: ["Relief Society President"], plannedStarts })).toBe(
+      "Bram Sample → Bishop + Relief Society President",
+    );
+    expect(scenarioSummary(INDEX, { roots: [], plannedStarts })).toBe("Bram Sample → Bishop");
+    expect(scenarioSummary(INDEX, { roots: ["Ward Clerk", "Accompanist"], plannedStarts })).toBe("Bram Sample → Bishop +2 more");
+    expect(scenarioSummary(INDEX, { roots: [], plannedStarts: [{ callingId: "Bishop", personId: "m-nobody" }] })).toBe("Bishop");
+  });
+});
+
+describe("knownPerson", () => {
+  it("names an active member, then a former one, then nobody", () => {
+    const withFormer = indexSandbox({ ...BASELINE, formerMembers: [{ id: "m-gone", name: "Ruby Sample", firstName: "Ruby" }] }, []);
+    expect(knownPerson(withFormer, "m-c1")?.name).toBe("Bram Sample");
+    expect(knownPerson(withFormer, "m-gone")).toEqual({ id: "m-gone", name: "Ruby Sample", firstName: "Ruby" });
+    expect(knownPerson(withFormer, "m-nobody")).toBeNull();
   });
 });

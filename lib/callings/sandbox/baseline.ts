@@ -8,6 +8,7 @@ import {
 import type {
   SandboxBaseline,
   SandboxCalling,
+  SandboxFormerMember,
   SandboxGender,
   SandboxMember,
 } from "@/lib/callings/sandbox/types";
@@ -21,7 +22,8 @@ import type {
 //   - a standard single-seat title held by two or more (a data oddity) gives the first holder by
 //     member id the plain title and everyone else the member-keyed form;
 //   - every standard title nobody holds is one vacant seat, id = the title.
-// A title the standard list does not know is offered under "Other", open to anyone.
+// A title the standard list does not know is open to anyone, and files under the organization its
+// title starts with ("Primary Teacher" under Primary), otherwise under "Other".
 //
 // Tenure is whole months from the date LCR gave to today, both date-only and read in UTC (rule 12:
 // a `date` is UTC). No date, no tenure.
@@ -35,6 +37,8 @@ export type RosterRow = {
   callings: string | null;
 };
 
+export type FormerRosterRow = { id: string; firstName: string; lastName: string };
+
 type Holding = { memberId: string; since: string | null };
 
 export function wholeMonthsBetween(since: string, today: string): number {
@@ -44,7 +48,7 @@ export function wholeMonthsBetween(since: string, today: string): number {
   return Math.max(0, months);
 }
 
-function displayName(row: RosterRow): string {
+function displayName(row: FormerRosterRow): string {
   return `${row.firstName} ${row.lastName}`.trim();
 }
 
@@ -63,12 +67,18 @@ function holdersByTitle(rows: readonly RosterRow[]): Map<string, Holding[]> {
   return byTitle;
 }
 
+const NAMED_ORGS = STANDARD_ORG_ORDER.filter((org) => org !== CATALOG_ORG_FOR_UNKNOWN);
+
+export function orgForUnknownTitle(title: string): string {
+  return NAMED_ORGS.find((org) => title.startsWith(`${org} `)) ?? CATALOG_ORG_FOR_UNKNOWN;
+}
+
 function callingFor(id: string, title: string): SandboxCalling {
   const standard = STANDARD_CALLINGS_BY_TITLE.get(title);
   return {
     id,
     title,
-    org: standard?.org ?? CATALOG_ORG_FOR_UNKNOWN,
+    org: standard?.org ?? orgForUnknownTitle(title),
     gender: standard?.gender ?? "any",
     adultOnly: standard?.adultOnly ?? false,
     reportsTo: standard?.reportsTo ?? null,
@@ -82,7 +92,15 @@ function orgRank(org: string): number {
   return rank === -1 ? STANDARD_ORG_ORDER.length : rank;
 }
 
-export function buildBaseline({ members, today }: { members: readonly RosterRow[]; today: string }): SandboxBaseline {
+export function buildBaseline({
+  members,
+  formerMembers,
+  today,
+}: {
+  members: readonly RosterRow[];
+  formerMembers: readonly FormerRosterRow[];
+  today: string;
+}): SandboxBaseline {
   const callings: SandboxCalling[] = [];
   const holderOfSeat = new Map<string, string>();
   const seatsOfMember = new Map<string, string[]>();
@@ -133,5 +151,10 @@ export function buildBaseline({ members, today }: { members: readonly RosterRow[
     }))
     .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
 
-  return { callings, members: sandboxMembers, unknownTitleCount: unknownTitles.size };
+  const activeIds = new Set(members.map((row) => row.id));
+  const sandboxFormerMembers: SandboxFormerMember[] = formerMembers
+    .filter((row) => !activeIds.has(row.id))
+    .map((row) => ({ id: row.id, name: displayName(row), firstName: row.firstName }));
+
+  return { callings, members: sandboxMembers, formerMembers: sandboxFormerMembers, unknownTitleCount: unknownTitles.size };
 }

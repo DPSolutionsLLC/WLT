@@ -1127,6 +1127,20 @@ data until a decision is made.
 
 A queue of callings and people raised in bishopric meeting feeds it directly.
 
+**Built (ITER-060, plans/calling-sandbox.md).** The **Callings** tile opens it for the bishop and his
+counselors only, and each has their own sandbox that nobody else can read. It starts from the real
+ward: every active member with the callings LCR had at the last roster paste, plus the standard ward
+callings so vacant ones show. **Step 1** picks starting points — callings to fill, people whose next
+calling is known, and pairs already decided. The sandbox then shows two pools (vacant callings and
+members without a calling) and the moves so far; filling a calling ripples (a new bishop releases his
+counselors). Any move can be cut — discarding what followed, or saving the whole timeline as a branch
+first — and saved branches nest in a **Scenarios** browser. A finished scenario is finalized and
+locked until unlocked. Someone who holds two callings keeps both when given a third. A move naming
+someone who has since moved out stays in the scenario, struck through, until it is changed or cut.
+The sandbox saves itself and survives a reload. **Nothing in it changes a real calling, the roster or
+any other module.** Not built yet: the agenda queue above, sending a scenario to the agenda, and
+carrying a plan out.
+
 ---
 
 ## Module 25: Ministering Sandbox

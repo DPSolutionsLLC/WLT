@@ -67,9 +67,14 @@ export type SandboxWorkspace = {
   finalized: boolean;
 };
 
+// Somebody on the ward list who is no longer active. Kept by NAME ONLY, so a saved move naming
+// them still reads as them; they are never offered, picked or proposed (D2).
+export type SandboxFormerMember = { id: string; name: string; firstName: string };
+
 export type SandboxBaseline = {
   callings: SandboxCalling[];
   members: SandboxMember[];
+  formerMembers: SandboxFormerMember[];
   unknownTitleCount: number;
 };
 

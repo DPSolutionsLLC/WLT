@@ -2894,3 +2894,26 @@ export async function seedZoomGeneralLinkShare(options: {
     "id",
   );
 }
+
+// A bishopric member's calling sandbox (ITER-060, migration 110): one versioned document per
+// (ward, user). The document must pass lib/validation/callingSandbox.ts's workspace schema, or the
+// page refuses to read it — a seed builds it literally because the sandbox reducers import through
+// the "@/" alias, which the harness cannot resolve. Upserted on (ward_id, user_id) so a re-seed
+// replaces the document rather than failing on the unique key.
+export async function createCallingSandboxWorkspace(options: {
+  userId: string;
+  document: Record<string, unknown>;
+  version?: number;
+}): Promise<string> {
+  return insertRow(
+    "calling_sandbox_workspaces",
+    {
+      id: testUuid(`calling-sandbox-workspace:${options.userId}`),
+      ward_id: TEST_WARD_ID,
+      user_id: options.userId,
+      document: options.document,
+      version: options.version ?? 1,
+    },
+    "ward_id,user_id",
+  );
+}

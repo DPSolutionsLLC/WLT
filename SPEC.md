@@ -973,8 +973,16 @@ behind `canUseCallingSandbox()` (`calling_sandbox.use`, non-overridable, AND a b
 - `GET /api/calling-sandbox/workspace` — `{ document, version }`, or `{ document: null, version: 0 }`.
 - `PUT /api/calling-sandbox/workspace` `{ baseVersion, document }` — `baseVersion: 0` creates it.
   200 `{ version }`; a stale version (or a second create) is **409** "This sandbox changed in another
-  window. Reload to see the latest." **Only the first save is audited** (`calling_sandbox_created`,
-  detail `{}`): the page autosaves, and a private draft no one else can read is not shared state.
+  window. Reload to see the latest." **Every save is audited**, autosaves included (decided
+  2026-12-04): `calling_sandbox_created` then `calling_sandbox_saved`, detail `{ version }` only,
+  never the document. A refused stale save writes nothing.
+
+The page (`/calling-sandbox`, cs3) autosaves 800 ms after the last change and, on a 409, stops saving
+and offers Reload rather than overwriting the other window. Undo and redo are not saved.
+
+Its baseline reads the ward's **active** members in full and every other member by **name only**
+(`id, first_name, last_name`), so a saved move naming somebody who has moved out still shows who
+it was; a former member is never offered, picked or proposed (decided walking scenario 110).
 
 ### `visit_appointment_companions` (migration 104, ITER-055 bv6)
 
@@ -2071,8 +2079,9 @@ The URL never enters an audit row, a log line or browser storage.
 GET    /api/calling-sandbox/workspace        { document, version } — the caller's own; { document: null,
                                              version: 0 } when none. Cache-Control: no-store.
 PUT    /api/calling-sandbox/workspace        { baseVersion, document } — 200 { version }; 409 with a
-                                             sentence on a stale version. Only the first create is
-                                             audited (calling_sandbox_created, {}).
+                                             sentence on a stale version. Every save is audited:
+                                             calling_sandbox_created, then calling_sandbox_saved,
+                                             detail { version } only.
 ```
 
 ### Zoom sign-ups  *(ITER-052 — settings: `zoom.manage_invitees` + a bishopric calling; questions: `zoom.manage_registration_questions`, non-overridable, held by the bishopric, the clerk and the executive secretary)*
