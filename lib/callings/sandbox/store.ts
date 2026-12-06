@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { InvalidInputError } from "@/lib/auth/errors";
-import type { SandboxScenario, SandboxWorkspace, SavedWorkspace } from "@/lib/callings/sandbox/types";
-import { sandboxScenarioSchema, sandboxWorkspaceSchema } from "@/lib/validation/callingSandbox";
+import type { SandboxCalling, SandboxScenario, SandboxWorkspace, SavedWorkspace } from "@/lib/callings/sandbox/types";
+import { receivedPayloadSchema, sandboxWorkspaceSchema } from "@/lib/validation/callingSandbox";
 import type { Database, Json } from "@/types/database";
 
 // THE CALLING SANDBOX'S STORE (ITER-060, migration 110).
@@ -103,14 +103,19 @@ export async function saveWorkspace(
 // SENT COPIES (D1, P3) — read by cs4's page and routes
 // ---------------------------------------------------------------------------
 
+// The sender is null once their account is deleted (on delete set null); the copy stays the receiver's.
 export type ReceivedScenario = {
   id: string;
   label: string;
   senderUserId: string | null;
   senderName: string | null;
+  senderFirstName: string | null;
   sentAt: string;
   scenario: SandboxScenario;
+  customCallings: SandboxCalling[];
 };
+
+type SenderName = { name: string; firstName: string };
 
 const RECEIVED_LIMIT = 50;
 
@@ -138,26 +143,29 @@ export async function listReceived(
   const senderNames = await readSenderNames(senderIds, client);
 
   return data.flatMap((row) => {
-    const scenario = sandboxScenarioSchema.safeParse(row.scenario);
-    if (!scenario.success) {
+    const payload = receivedPayloadSchema.safeParse(row.scenario);
+    if (!payload.success) {
       console.error("A received calling scenario did not match its schema", { wardId, receivedId: row.id });
       return [];
     }
+    const sender = row.sender_user_id ? senderNames.get(row.sender_user_id) : undefined;
     return [
       {
         id: row.id,
         label: row.label,
         senderUserId: row.sender_user_id,
-        senderName: row.sender_user_id ? (senderNames.get(row.sender_user_id) ?? null) : null,
+        senderName: sender?.name ?? null,
+        senderFirstName: sender?.firstName ?? null,
         sentAt: row.sent_at,
-        scenario: scenario.data,
+        scenario: payload.data.scenario,
+        customCallings: payload.data.customCallings,
       },
     ];
   });
 }
 
 // users_ward_select admits bishopric peers, so the caller's own client resolves the names.
-async function readSenderNames(ids: string[], client: Client): Promise<Map<string, string>> {
+async function readSenderNames(ids: string[], client: Client): Promise<Map<string, SenderName>> {
   if (ids.length === 0) return new Map();
 
   const { data, error } = await client.from("users").select("id, first_name, last_name").in("id", ids);
@@ -165,7 +173,15 @@ async function readSenderNames(ids: string[], client: Client): Promise<Map<strin
     console.error(`Could not read the senders of calling scenarios — ${error.message}`, { ids });
     throw new Error(`Could not read the scenarios sent to you: ${error.message}`);
   }
-  return new Map(data.map((user) => [user.id, `${user.first_name} ${user.last_name}`.trim()]));
+  return new Map(
+    data.map((user) => [
+      user.id,
+      {
+        name: `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim(),
+        firstName: (user.first_name ?? "").trim(),
+      },
+    ]),
+  );
 }
 
 export async function insertReceived(
@@ -175,9 +191,11 @@ export async function insertReceived(
     recipientUserId: string;
     label: string;
     scenario: SandboxScenario;
+    customCallings: SandboxCalling[];
   },
   service: Client,
 ): Promise<{ id: string }> {
+  const payload = { scenario: params.scenario, customCallings: params.customCallings };
   const { data, error } = await service
     .from("calling_sandbox_received")
     .insert({
@@ -185,7 +203,7 @@ export async function insertReceived(
       sender_user_id: params.senderUserId,
       recipient_user_id: params.recipientUserId,
       label: params.label,
-      scenario: params.scenario as unknown as NonNullable<Json>,
+      scenario: payload as unknown as NonNullable<Json>,
     })
     .select("id")
     .single();

@@ -1,6 +1,6 @@
 {
   "generatedFrom": "testing/scenarios",
-  "scenarioCount": 109,
+  "scenarioCount": 110,
   "scenarios": [
     {
       "id": "admin:scenario-067-asking-for-a-permission",
@@ -1043,15 +1043,16 @@
       "checklist": [
         "The Callings tile is on the bishop's dashboard and absent from the clerk's; `/calling-sandbox` as the clerk shows \"The calling sandbox is for the bishop and his counselors.\"",
         "The saved sandbox reopens started, with \"Scenarios (2)\" in the header and the branch nested under the LIVE scenario in the browser",
-        "The Ruth Calder move is struck through with \"No longer on the ward list\"; Finalize is disabled with \"1 move names someone or a calling no longer on the ward list — change or cut it first.\"",
+        "The stale move reads \"Ruth Calder → Primary Secretary\", struck through, with \"No longer on the ward list\" (a moved-out member is kept by name only, decided walking this scenario); Finalize is disabled with \"1 move names someone or a calling no longer on the ward list — change or cut it first.\"",
         "Assigning Fay Holden released Nora Quill and Olive Reyes into Members without a calling as \"ok for now\" with \"released — Primary President changed\", and opened their seats with \"opened — Primary President changed\"",
-        "After cutting the Ruth move, Finalize is enabled; once finalized the note reads \"Saved as a draft plan. Only you can see it.\" and clicking a move opens \"This scenario is locked\"",
+        "After cutting the stale move, Primary Secretary reopens as \"needs attention\" (Change this decision reopens the cut calling); once it is marked ok for now Finalize is enabled; once finalized the note reads \"Saved as a draft plan. Only you can see it.\" and clicking a move opens \"This scenario is locked\"",
         "Undo and Redo step back and forward one action each; Undo is disabled with nothing to undo",
-        "Step 1 Browse all lists callings under organization headings; Primary President shows *Vacant*; \"Ward Bulletin Editor\" sits under **Other**; each Primary Teacher row names its holder",
+        "Step 1 Browse all lists callings under organization headings; Primary President shows *Vacant*; \"Ward Bulletin Editor\" sits under **Other**, Primary Teacher under **Primary** and Sunday School Teacher under **Sunday School** (a title starting with an organization's name files there, decided walking this scenario); each Primary Teacher row names its holder",
         "Bishop + (add person) + Dana Whitmore gives an Already decided chip \"Dana Whitmore → Bishop\"; the button reads \"Start sandbox with 3 starting points\"",
-        "Calling Dana as Bishop releases both counselors' seats (\"opened — Bishop changed\")",
+        "When the Bishop scenario is parked by resuming a branch, its name begins \"Dana Whitmore → Bishop + …\": a parked or cut scenario is named for its decided pairs first, then its open callings (decided walking this scenario)",
+        "Calling Dana as Bishop vacates his own seat as \"holding — awaiting a proposal from the Bishop\", releases Owen's seat as \"opened — Bishop changed\", and puts Mark Andersen in Members without a calling as \"needs attention\"",
         "The Relief Society President picker lists only women until **show everyone** is on, and the switch is still on after a reload (stored in the `calling_sandbox` page view)",
-        "Paul Nguyen's picker row reads \"Also holds: Ward Clerk, Sunday School Teacher\", and after assigning him he still holds both (his row's Currently line in another picker lists three)",
+        "Paul Nguyen's picker row reads \"Also holds: Ward Clerk, Sunday School Teacher\", and after assigning him he still holds both (in another picker his row reads \"Also holds:\" with all three)",
         "Gwen Albright shows a gold \"4 mo in calling\" badge with a warning mark",
         "A picker with more than 50 matches ends \"Showing 50 of N — type to narrow\"",
         "A branch rename is one undo step; Resume parks the live scenario under its own id, and its children stay nested in the browser",
@@ -1067,6 +1068,34 @@
         "It feels like the prototype's sandbox to work in"
       ],
       "seedCommand": "npm run seed -- callings/scenario-110-calling-sandbox"
+    },
+    {
+      "id": "callings:scenario-111-calling-sandbox-send",
+      "path": "callings/scenario-111-calling-sandbox-send",
+      "name": "Send a calling scenario to another bishopric member",
+      "scope": "ITER-060",
+      "part": 2,
+      "tags": [
+        "callings",
+        "full",
+        "security"
+      ],
+      "prerequisites": "none",
+      "purpose": "Walks sending a copy of a calling sandbox scenario, and its privacy: the send window, the\nnotification, the \"Sent to you\" panel, adding the copy as the receiver's own branch, and proof that\nchanging the copy leaves the sender's original alone. The route and RLS tests prove the boundary; this\nproves the flow across two logins and that nothing confidential leaks into a notification.\n\nCovers ITER-060 slice cs4 (plans/calling-sandbox.md Tasks 12–14). The rest of the sandbox is scenario 110.",
+      "checklist": [
+        "Step 3: the window is titled \"Send a copy of this scenario\", reads \"They get their own copy to",
+        "Step 4: every row in Scenarios has a **Send a copy** button; pressing it closes Scenarios and",
+        "Step 5: the notification names Mark Andersen and contains **no** calling title, member name or",
+        "Step 6: Sent to you shows \"Spring changes\" with \"From Mark Andersen · <today's date> · 3 moves\".",
+        "Step 7: the branch is named \"From Mark: Spring changes\", carries a \"From Mark Andersen\" tag in",
+        "Step 8: the bishop's live \"Spring changes\" is unchanged — still three moves, and the change made",
+        "Step 10: Dismiss needs a second tap; the row leaves and does not come back on reload.",
+        "Step 11: counselor1's Sent to you is empty (the copy added in step 6 does not reappear), and the",
+        "Database: `calling_sandbox_received` has two rows — Dana's with `added_at` set, Owen's with",
+        "Database: the audit rows `calling_sandbox_scenario_sent`, `calling_sandbox_scenario_added` and",
+        "As the **clerk**, `POST /api/calling-sandbox/sent` answers 403."
+      ],
+      "seedCommand": "npm run seed -- callings/scenario-111-calling-sandbox-send"
     },
     {
       "id": "music:scenario-036-choosing-hymns-for-a-sunday-with-topics",

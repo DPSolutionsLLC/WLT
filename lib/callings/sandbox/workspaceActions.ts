@@ -8,6 +8,7 @@ import {
 } from "@/lib/callings/sandbox/engine";
 import type {
   SandboxBaseline,
+  SandboxCalling,
   SandboxEvent,
   SandboxScenario,
   SandboxWorkspace,
@@ -350,4 +351,131 @@ export function renameBranch(
 
 export function reset(_workspace: SandboxWorkspace, context: SandboxActionContext): SandboxWorkspace {
   return emptyWorkspace(context.newId);
+}
+
+// ---------------------------------------------------------------------------
+// SEND A COPY (cs4, D1)
+// ---------------------------------------------------------------------------
+
+function callingIdsNamedBy(scenario: SandboxScenario): Set<string> {
+  const ids = new Set<string>(scenario.roots);
+  for (const start of scenario.plannedStarts) ids.add(start.callingId);
+  for (const event of scenario.history) {
+    if (event.type === "assign") {
+      ids.add(event.callingId);
+      if (event.fromCallingId !== null) ids.add(event.fromCallingId);
+    } else if (event.poolKind === "calling") {
+      ids.add(event.key);
+    }
+  }
+  return ids;
+}
+
+// What leaves the sender's sandbox: the scenario under the name they see, with only the custom
+// callings it names, and never a receivedFrom — the server says who sent it. Both the browser and the
+// route call it, so the route strips whatever a client sends.
+export function scenarioForSending(
+  scenario: SandboxScenario,
+  label: string,
+  customCallings: readonly SandboxCalling[],
+): { scenario: SandboxScenario; customCallings: SandboxCalling[] } {
+  const named = callingIdsNamedBy(scenario);
+  return {
+    scenario: { ...scenario, label: boundedLabel(label.trim() || DEFAULT_SCENARIO_LABEL), receivedFrom: null },
+    customCallings: customCallings.filter((calling) => named.has(calling.id)),
+  };
+}
+
+export type IncomingScenario = {
+  receivedId: string;
+  senderUserId: string | null;
+  senderName: string | null;
+  senderFirstName: string | null;
+  sentAt: string;
+  label: string;
+  scenario: SandboxScenario;
+  customCallings: readonly SandboxCalling[];
+};
+
+const FORMER_SENDER_NAME = "A former bishopric member";
+
+export function hasReceivedScenario(workspace: SandboxWorkspace, receivedId: string): boolean {
+  return [workspace.live, ...workspace.branches].some((scenario) => scenario.receivedFrom?.receivedId === receivedId);
+}
+
+function sameCalling(left: SandboxCalling, right: SandboxCalling): boolean {
+  return (
+    left.title === right.title &&
+    left.org === right.org &&
+    left.gender === right.gender &&
+    left.adultOnly === right.adultOnly &&
+    left.reportsTo === right.reportsTo &&
+    left.custom === right.custom &&
+    left.enteredInLcr === right.enteredInLcr
+  );
+}
+
+function remapScenario(scenario: SandboxScenario, remap: ReadonlyMap<string, string>): SandboxScenario {
+  if (remap.size === 0) return scenario;
+  const mapped = (id: string) => remap.get(id) ?? id;
+  return {
+    ...scenario,
+    roots: scenario.roots.map(mapped),
+    plannedStarts: scenario.plannedStarts.map((start) => ({ ...start, callingId: mapped(start.callingId) })),
+    history: scenario.history.map((event) =>
+      event.type === "assign"
+        ? {
+            ...event,
+            callingId: mapped(event.callingId),
+            fromCallingId: event.fromCallingId === null ? null : mapped(event.fromCallingId),
+          }
+        : event.poolKind === "calling"
+          ? { ...event, key: mapped(event.key) }
+          : event,
+    ),
+  };
+}
+
+// "Add to my scenarios": the copy becomes a top-level branch the receiver owns. A custom calling whose
+// id the receiver already uses for something different gets a fresh id, and every reference in the
+// copy follows it; the same calling arriving twice is kept once. Adding a received id already present
+// changes nothing, so an Add whose mark-as-added failed can be pressed again without a duplicate.
+export function addReceivedScenario(
+  workspace: SandboxWorkspace,
+  context: SandboxActionContext,
+  incoming: IncomingScenario,
+): SandboxWorkspace {
+  if (hasReceivedScenario(workspace, incoming.receivedId)) return workspace;
+
+  const existing = new Map(workspace.customCallings.map((calling) => [calling.id, calling]));
+  const remap = new Map<string, string>();
+  const added: SandboxCalling[] = [];
+  for (const calling of incoming.customCallings) {
+    const clash = existing.get(calling.id);
+    if (clash && sameCalling(clash, calling)) continue;
+    const id = clash ? context.newId("custom") : calling.id;
+    if (clash) remap.set(calling.id, id);
+    added.push({ ...calling, id, reportsTo: calling.reportsTo === null ? null : (remap.get(calling.reportsTo) ?? calling.reportsTo) });
+  }
+
+  const senderName = incoming.senderName ?? FORMER_SENDER_NAME;
+  const firstName = incoming.senderFirstName || senderName;
+  const branch: SandboxScenario = {
+    ...remapScenario(incoming.scenario, remap),
+    id: context.newId("branch"),
+    label: boundedLabel(`From ${firstName}: ${incoming.label}`),
+    parentId: null,
+    receivedFrom: {
+      receivedId: incoming.receivedId,
+      userId: incoming.senderUserId,
+      name: boundedLabel(senderName),
+      sentAt: incoming.sentAt,
+    },
+  };
+
+  return {
+    ...workspace,
+    branches: [...workspace.branches, branch],
+    customCallings: [...workspace.customCallings, ...added],
+  };
 }

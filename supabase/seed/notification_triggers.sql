@@ -40,6 +40,10 @@ cross join (values
   -- whoever sent the invite, so this list is the opt-out surface rather than the address list.
   ('invite_declined',               array['bishop', 'counselor']),
 
+  -- Callings. Another bishopric member sent you a copy of a calling sandbox scenario (ITER-060 cs4,
+  -- migration 110c). Addressed to the one recipient, so this list is the opt-out surface.
+  ('calling_sandbox_scenario_received', array['bishop', 'counselor']),
+
   -- Calendar
   -- Recipients are resolved EXPLICITLY by lib/notifications/notifyOrgLeadership.ts, so this
   -- default_roles list is the opt-out surface rather than the address list: a change to the

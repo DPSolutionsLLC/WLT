@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ChevronDown, ChevronUp, GitBranch, Lock, Scissors } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, GitBranch, Lock, Scissors, Send } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -42,9 +42,10 @@ export type PlanPanelProps = {
   dispatch: SandboxDispatch;
   requireUnlocked: () => boolean;
   onReopenCalling: (callingId: string | null) => void;
+  onSend: () => void;
 };
 
-export function PlanPanel({ workspace, model, dispatch, requireUnlocked, onReopenCalling }: PlanPanelProps) {
+export function PlanPanel({ workspace, model, dispatch, requireUnlocked, onReopenCalling, onSend }: PlanPanelProps) {
   const [pointIndex, setPointIndex] = useState<number | null>(null);
   const [pointStep, setPointStep] = useState<"change" | "after" | null>(null);
 
@@ -81,11 +82,16 @@ export function PlanPanel({ workspace, model, dispatch, requireUnlocked, onReope
     <Card className="p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-lg font-semibold">{workspace.finalized ? "Plan (finalized)" : "Scenario so far"}</h3>
-        {workspace.finalized ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3 py-1 text-xs text-pine">
-            <Lock aria-hidden="true" size={12} /> Adaptable — click any move to reconsider it
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {workspace.finalized ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pine-soft px-3 py-1 text-xs text-pine">
+              <Lock aria-hidden="true" size={12} /> Adaptable — click any move to reconsider it
+            </span>
+          ) : null}
+          <Button variant="secondary" onClick={onSend}>
+            <Send aria-hidden="true" size={13} /> Send a copy
+          </Button>
+        </div>
       </div>
 
       {moves.length === 0 ? <p className="text-sm text-muted">No moves yet — resolve something in the pools above.</p> : null}

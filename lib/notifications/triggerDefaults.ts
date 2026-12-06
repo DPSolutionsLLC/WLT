@@ -26,6 +26,7 @@ export const NOTIFICATION_TRIGGER_DEFAULTS: readonly NotificationTriggerDefault[
   { triggerKey: "assignment_reverted", defaultRoles: ["bishop", "counselor"] },
   { triggerKey: "admin_setting_changed", defaultRoles: ["bishop", "counselor"] },
   { triggerKey: "invite_declined", defaultRoles: ["bishop", "counselor"] },
+  { triggerKey: "calling_sandbox_scenario_received", defaultRoles: ["bishop", "counselor"] },
   { triggerKey: "org_conducting_rotation_changed", defaultRoles: ["org_president", "org_counselor", "org_secretary"] },
   { triggerKey: "visit_overdue", defaultRoles: ["org_president", "org_counselor", "org_secretary"] },
   { triggerKey: "visit_flagged_for_ward_council", defaultRoles: ["executive_secretary"] },

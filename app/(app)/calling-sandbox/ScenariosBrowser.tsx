@@ -1,6 +1,6 @@
 "use client";
 
-import { GitBranch, Play } from "lucide-react";
+import { GitBranch, Play, Send } from "lucide-react";
 import type { CountTarget } from "@/app/(app)/calling-sandbox/CountPopover";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -11,8 +11,8 @@ import type { SandboxScenario, SandboxWorkspace } from "@/lib/callings/sandbox/t
 // THE SCENARIOS BROWSER (the prototype's window, its words kept). Unfiltered, every saved branch nests
 // under whatever it diverged from and the live scenario is marked. Filtered from a "(n)" badge, it is a
 // flat list of the saved BRANCHES touching that calling or person — the same list the badge counted
-// (bug 7). Go to this scenario closes this window and resumes the branch; it never shuts another
-// window (100-D1).
+// (bug 7). Go to this scenario closes this window and resumes the branch; Send a copy (cs4) closes it
+// and opens the send window. Neither shuts another window (100-D1).
 
 type ScenarioNode = { scenario: SandboxScenario; isLive: boolean };
 
@@ -25,9 +25,10 @@ export type ScenariosBrowserProps = {
   onClose: () => void;
   onClearFilter: () => void;
   onGoTo: (branchId: string) => void;
+  onSend: (scenario: SandboxScenario) => void;
 };
 
-export function ScenariosBrowser({ state, workspace, model, onClose, onClearFilter, onGoTo }: ScenariosBrowserProps) {
+export function ScenariosBrowser({ state, workspace, model, onClose, onClearFilter, onGoTo, onSend }: ScenariosBrowserProps) {
   const nodes: ScenarioNode[] = [
     ...(workspace.started ? [{ scenario: workspace.live, isLive: true }] : []),
     ...workspace.branches.map((scenario) => ({ scenario, isLive: false })),
@@ -65,11 +66,16 @@ export function ScenariosBrowser({ state, workspace, model, onClose, onClearFilt
             </p>
             <p className="text-xs text-muted">{moveCountLabel(node.scenario)}</p>
           </div>
-          {node.isLive ? null : (
-            <Button variant="secondary" onClick={() => onGoTo(node.scenario.id)}>
-              <Play aria-hidden="true" size={12} /> Go to this scenario
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => onSend(node.scenario)}>
+              <Send aria-hidden="true" size={12} /> Send a copy
             </Button>
-          )}
+            {node.isLive ? null : (
+              <Button variant="secondary" onClick={() => onGoTo(node.scenario.id)}>
+                <Play aria-hidden="true" size={12} /> Go to this scenario
+              </Button>
+            )}
+          </div>
         </div>
         {children.length > 0 ? <ul>{children.map((child) => renderNode(child, depth + 1, nextSeen))}</ul> : null}
       </li>

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildBaseline, type RosterRow } from "@/lib/callings/sandbox/baseline";
 import { indexSandbox, replay } from "@/lib/callings/sandbox/engine";
-import type { SandboxWorkspace } from "@/lib/callings/sandbox/types";
+import type { SandboxCalling, SandboxScenario, SandboxWorkspace } from "@/lib/callings/sandbox/types";
 import {
   addPersonRoot,
+  addReceivedScenario,
   addPlannedStart,
   createCustomCalling,
   cutAt,
@@ -12,6 +13,7 @@ import {
   emptyWorkspace,
   finalize,
   goToSandboxHome,
+  hasReceivedScenario,
   markEnteredInLcr,
   removePlannedStart,
   renameBranch,
@@ -20,14 +22,16 @@ import {
   resolveCalling,
   resolveMultiple,
   resumeBranch,
+  scenarioForSending,
   startSandbox,
   togglePersonRoot,
   togglePoolStatus,
   toggleRoot,
   unlock,
+  type IncomingScenario,
   type SandboxActionContext,
 } from "@/lib/callings/sandbox/workspaceActions";
-import { sandboxWorkspaceSchema } from "@/lib/validation/callingSandbox";
+import { receivedPayloadSchema, sandboxWorkspaceSchema } from "@/lib/validation/callingSandbox";
 
 // ITER-060 cs2: every sandbox action as a pure reducer, and the prototype bugs fixed in them.
 // Made-up names only.
@@ -294,5 +298,144 @@ describe("reset and the stored shape", () => {
     workspace = cutAt(workspace, context, 0, false, true);
     workspace = createCustomCalling(workspace, context, "Trek Manager/Scheduler", "Youth");
     expect(sandboxWorkspaceSchema.safeParse(workspace).success).toBe(true);
+  });
+});
+
+describe("sending a copy (cs4)", () => {
+  const RECEIVED_ID = "6f1c9b7e-2d4a-4c1e-9a0b-3e5f7d9c1a2b";
+  const SENDER_ID = "0c8a1f3e-5b7d-4e9a-8c2b-1d3f5a7c9e0b";
+
+  function customCalling(id: string, title: string): SandboxCalling {
+    return { id, title, org: "Custom", gender: "any", adultOnly: false, reportsTo: null, custom: true, enteredInLcr: false };
+  }
+
+  function sentScenario(): SandboxScenario {
+    return {
+      id: "scenario-sender",
+      label: "Spring changes",
+      parentId: "scenario-older",
+      roots: ["Bishop", "custom-shared"],
+      personRoots: [],
+      plannedStarts: [],
+      history: [
+        { id: "event-a", type: "assign", callingId: "custom-shared", personId: "m-new", fromCallingId: null },
+        { id: "event-b", type: "toggle", poolKind: "calling", key: "custom-shared" },
+      ],
+      receivedFrom: null,
+    };
+  }
+
+  function incoming(overrides: Partial<IncomingScenario> = {}): IncomingScenario {
+    return {
+      receivedId: RECEIVED_ID,
+      senderUserId: SENDER_ID,
+      senderName: "Arlo Example",
+      senderFirstName: "Arlo",
+      // The shape Postgres returns for a timestamptz, microseconds and all.
+      sentAt: "2026-12-05T17:04:11.123456+00:00",
+      label: "Spring changes",
+      scenario: sentScenario(),
+      customCallings: [customCalling("custom-shared", "Choir Librarian")],
+      ...overrides,
+    };
+  }
+
+  it("sends only the custom callings the scenario names, under the label the sender sees, with no receivedFrom", () => {
+    const scenario = { ...sentScenario(), receivedFrom: { receivedId: RECEIVED_ID, userId: null, name: "Someone", sentAt: "2026-12-01T00:00:00Z" } };
+    const copy = scenarioForSending(scenario, "Bishop — Dane Example", [
+      customCalling("custom-shared", "Choir Librarian"),
+      customCalling("custom-unused", "Hall Monitor"),
+    ]);
+    expect(copy.scenario.label).toBe("Bishop — Dane Example");
+    expect(copy.scenario.receivedFrom).toBeNull();
+    expect(copy.customCallings.map((calling) => calling.id)).toEqual(["custom-shared"]);
+    expect(receivedPayloadSchema.safeParse(copy).success).toBe(true);
+  });
+
+  it("cuts a label that would not fit, rather than letting the send fail", () => {
+    const copy = scenarioForSending(sentScenario(), "x".repeat(400), []);
+    expect(copy.scenario.label.length).toBe(200);
+  });
+
+  it("adds the copy as a top-level branch the receiver owns, named after the sender", () => {
+    const context = makeContext();
+    const workspace = addReceivedScenario(emptyWorkspace(context.newId), context, incoming());
+
+    expect(workspace.branches).toHaveLength(1);
+    const branch = workspace.branches[0];
+    expect(branch.label).toBe("From Arlo: Spring changes");
+    expect(branch.parentId).toBeNull();
+    expect(branch.id).not.toBe("scenario-sender");
+    expect(branch.receivedFrom).toEqual({
+      receivedId: RECEIVED_ID,
+      userId: SENDER_ID,
+      name: "Arlo Example",
+      sentAt: "2026-12-05T17:04:11.123456+00:00",
+    });
+    expect(workspace.customCallings.map((calling) => calling.id)).toEqual(["custom-shared"]);
+    expect(hasReceivedScenario(workspace, RECEIVED_ID)).toBe(true);
+    expect(sandboxWorkspaceSchema.safeParse(workspace).success).toBe(true);
+  });
+
+  it("adding the same received id twice leaves one branch", () => {
+    const context = makeContext();
+    const once = addReceivedScenario(emptyWorkspace(context.newId), context, incoming());
+    const twice = addReceivedScenario(once, context, incoming());
+    expect(twice).toBe(once);
+    expect(twice.branches).toHaveLength(1);
+  });
+
+  it("gives a clashing custom calling a fresh id and remaps every reference to it", () => {
+    const context = makeContext();
+    const start: SandboxWorkspace = {
+      ...emptyWorkspace(context.newId),
+      customCallings: [customCalling("custom-shared", "Something else entirely")],
+    };
+    const workspace = addReceivedScenario(start, context, incoming());
+
+    expect(workspace.customCallings).toHaveLength(2);
+    expect(workspace.customCallings[0].title).toBe("Something else entirely");
+    const remapped = workspace.customCallings[1];
+    expect(remapped.title).toBe("Choir Librarian");
+    expect(remapped.id).not.toBe("custom-shared");
+
+    const branch = workspace.branches[0];
+    expect(branch.roots).toEqual(["Bishop", remapped.id]);
+    expect(branch.history[0]).toMatchObject({ type: "assign", callingId: remapped.id });
+    expect(branch.history[1]).toMatchObject({ type: "toggle", key: remapped.id });
+
+    const draft = replay(indexSandbox(BASELINE, workspace.customCallings), branch);
+    expect(draft.occupancy[remapped.id]).toBe("m-new");
+    expect(draft.skipped).toEqual([]);
+  });
+
+  it("keeps one copy of a custom calling that arrives again unchanged", () => {
+    const context = makeContext();
+    const start: SandboxWorkspace = {
+      ...emptyWorkspace(context.newId),
+      customCallings: [customCalling("custom-shared", "Choir Librarian")],
+    };
+    const workspace = addReceivedScenario(start, context, incoming());
+    expect(workspace.customCallings).toHaveLength(1);
+    expect(workspace.branches[0].roots).toEqual(["Bishop", "custom-shared"]);
+  });
+
+  it("names a sender whose account has gone without failing the schema", () => {
+    const context = makeContext();
+    const workspace = addReceivedScenario(
+      emptyWorkspace(context.newId),
+      context,
+      incoming({ senderUserId: null, senderName: null, senderFirstName: null }),
+    );
+    expect(workspace.branches[0].label).toBe("From A former bishopric member: Spring changes");
+    expect(sandboxWorkspaceSchema.safeParse(workspace).success).toBe(true);
+  });
+
+  it("leaves the receiver's live scenario and lock alone", () => {
+    const context = makeContext();
+    const start = finalize({ ...emptyWorkspace(context.newId), started: true });
+    const workspace = addReceivedScenario(start, context, incoming());
+    expect(workspace.live).toBe(start.live);
+    expect(workspace.finalized).toBe(true);
   });
 });

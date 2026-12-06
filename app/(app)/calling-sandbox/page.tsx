@@ -5,7 +5,8 @@ import { requireSessionUser } from "@/lib/auth/session";
 import { canUseCallingSandbox } from "@/lib/callings/sandbox/access";
 import { loadBaselineForWard } from "@/lib/callings/sandbox/loadBaseline";
 import { parseCallingSandboxView } from "@/lib/callings/sandbox/sandboxView";
-import { readWorkspace, type ReceivedScenario } from "@/lib/callings/sandbox/store";
+import { listBishopricUsers } from "@/lib/calendar/queries";
+import { listReceived, readWorkspace } from "@/lib/callings/sandbox/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readPageView } from "@/lib/users/userSettings";
 import { wardDateOnly } from "@/lib/ward/wardDate";
@@ -31,13 +32,16 @@ export default async function CallingSandboxPage() {
   const wardTimezone = await readWardTimezone(user.wardId, supabase);
   const today = wardDateOnly(new Date(), wardTimezone);
 
-  // Sent copies arrive in slice cs4.
-  const received: ReceivedScenario[] = [];
-  const [saved, baseline, storedView] = await Promise.all([
+  const [saved, baseline, storedView, received, bishopric] = await Promise.all([
     readWorkspace(user.wardId, user.id, supabase),
     loadBaselineForWard(user.wardId, supabase, today),
     readPageView(user.id, "calling_sandbox", supabase),
+    listReceived(user.wardId, user.id, supabase),
+    listBishopricUsers(user.wardId, supabase),
   ]);
+  const recipients = bishopric
+    .filter((member) => member.id !== user.id)
+    .map((member) => ({ id: member.id, name: `${member.firstName} ${member.lastName}`.trim() }));
 
   return (
     <CallingSandboxScreen
@@ -47,6 +51,7 @@ export default async function CallingSandboxPage() {
       initialView={parseCallingSandboxView(storedView)}
       wardTimezone={wardTimezone}
       currentUserId={user.id}
+      recipients={recipients}
     />
   );
 }

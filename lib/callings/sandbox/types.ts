@@ -78,7 +78,10 @@ export type SandboxBaseline = {
   unknownTitleCount: number;
 };
 
-export type SavedWorkspace = { document: SandboxWorkspace | null; version: number };
+// Another serving bishopric member a scenario can be sent to (cs4).
+export type SandboxRecipient = { id: string; name: string };
+
+export type SavedWorkspace ={ document: SandboxWorkspace | null; version: number };
 
 // A pool row: an open seat or a person without a calling. `open` still needs a decision; `accepted`
 // is "ok for now". A ripple the engine made carries the sentence saying why (`reason`).

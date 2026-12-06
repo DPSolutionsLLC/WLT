@@ -1906,6 +1906,14 @@ names its zone. See rule 12. This is the single most dangerous thing to port.
   name starts with** (`orgForUnknownTitle()`), otherwise Other. **A parked or cut scenario is named
   by `scenarioSummary()`** — decided pairs first, then the roots. Autosave is debounced, and a 409
   stops saving until Reload; it never overwrites.
+  **cs4 (2026-12-06): a sent copy is the receiver's own.** `POST /api/calling-sandbox/sent` stores
+  `{ scenario, customCallings }` in `calling_sandbox_received.scenario` (only the custom callings the
+  scenario names; no migration) and notifies the recipient through `calling_sandbox_scenario_received`
+  **naming the sender and nothing else**; every audit row carries ids and a move count, never a label,
+  title or member. The recipient must hold another bishopric calling in the ward. **Add saves the copy
+  into the receiver's workspace FIRST and only then marks it added** (P3), so a failed save is never
+  marked and a retried Add after a failed mark only marks. A received branch is `From <first name>:
+  <label>` with `parentId: null` and a `receivedFrom` stamp; a clashing custom-calling id is remapped.
 - **Address geocoding.** The visit-tracker map needs lat/lng. No geocoding provider is
   chosen. Map view is optional — ship the list view first.
 - **Google Calendar sync** for youth activities needs OAuth and token refresh. ICS

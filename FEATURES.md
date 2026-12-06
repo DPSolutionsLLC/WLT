@@ -1137,8 +1137,11 @@ counselors). Any move can be cut — discarding what followed, or saving the who
 first — and saved branches nest in a **Scenarios** browser. A finished scenario is finalized and
 locked until unlocked. Someone who holds two callings keeps both when given a third. A move naming
 someone who has since moved out stays in the scenario, struck through, until it is changed or cut.
-The sandbox saves itself and survives a reload. **Nothing in it changes a real calling, the roster or
-any other module.** Not built yet: the agenda queue above, sending a scenario to the agenda, and
+The sandbox saves itself and survives a reload. A bishopric member can **send a copy** of a scenario to
+one of the other two: it arrives under **Sent to you**, and **Add to my scenarios** makes it a branch
+of their own to change freely — the sender's original never changes. The notification says only who
+sent it, never which callings or people it is about. **Nothing in it changes a real calling, the
+roster or any other module.** Not built yet: the agenda queue above, sending a scenario to the agenda, and
 carrying a plan out.
 
 ---

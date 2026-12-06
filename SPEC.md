@@ -958,7 +958,7 @@ ward_id           uuid NOT NULL REFERENCES wards(id) ON DELETE CASCADE
 sender_user_id    uuid REFERENCES users(id) ON DELETE SET NULL
 recipient_user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE
 label             text NOT NULL            -- 1–200 characters
-scenario          jsonb NOT NULL           -- ≤ 200 KB
+scenario          jsonb NOT NULL           -- ≤ 200 KB; { scenario, customCallings } (cs4)
 sent_at           timestamptz NOT NULL DEFAULT now()
 added_at, dismissed_at timestamptz         -- never both
 ```
@@ -979,6 +979,14 @@ behind `canUseCallingSandbox()` (`calling_sandbox.use`, non-overridable, AND a b
 
 The page (`/calling-sandbox`, cs3) autosaves 800 ms after the last change and, on a 409, stops saving
 and offers Reload rather than overwriting the other window. Undo and redo are not saved.
+
+**Sending a copy (cs4).** A received row's `scenario` column holds `{ scenario, customCallings }`,
+the scenario plus only the custom callings it names, because the receiver's sandbox has never seen
+the sender's. The receiver presses **Add to my scenarios**, which copies it in their own browser into
+a top-level branch "From <first name>: <label>" and saves it through their own `PUT`; **only after
+that save succeeds** is the row marked added. A custom calling whose id the receiver already uses for
+something else gets a fresh id with every reference remapped. The notification and every audit row
+carry **no label, calling title or member name** — calling deliberations are confidential.
 
 Its baseline reads the ward's **active** members in full and every other member by **name only**
 (`id, first_name, last_name`), so a saved move naming somebody who has moved out still shows who
@@ -2082,6 +2090,19 @@ PUT    /api/calling-sandbox/workspace        { baseVersion, document } — 200 {
                                              sentence on a stale version. Every save is audited:
                                              calling_sandbox_created, then calling_sandbox_saved,
                                              detail { version } only.
+POST   /api/calling-sandbox/sent             { recipientUserId, scenario, customCallings } — 201 { id }.
+                                             The recipient must be ANOTHER serving bishopric member
+                                             (400 "Choose one of the other bishopric members."). The
+                                             server strips receivedFrom and unreferenced custom callings,
+                                             notifies the recipient (calling_sandbox_scenario_received,
+                                             naming only the sender) and audits
+                                             calling_sandbox_scenario_sent { receivedId,
+                                             recipientUserId, eventCount }.
+PATCH  /api/calling-sandbox/received/[id]    { action: "added" | "dismissed" } — the recipient only.
+                                             200; 400 "This scenario was already added or dismissed."
+                                             when already decided OR not theirs (zero rows, so nothing
+                                             says whose it was). Audits calling_sandbox_scenario_added
+                                             or _dismissed { receivedId }.
 ```
 
 ### Zoom sign-ups  *(ITER-052 — settings: `zoom.manage_invitees` + a bishopric calling; questions: `zoom.manage_registration_questions`, non-overridable, held by the bishopric, the clerk and the executive secretary)*
@@ -2657,6 +2678,9 @@ assignment_reverted            -- a calendar change voided planning work (migrat
 -- Admin
 admin_setting_changed
 invite_declined                -- the person an invite named said it was not them; sent to whoever sent it (ITER-058 cr4)
+
+-- Callings
+calling_sandbox_scenario_received   -- another bishopric member sent you a copy of a calling sandbox scenario (ITER-060 cs4)
 
 -- Calendar
 org_conducting_rotation_changed

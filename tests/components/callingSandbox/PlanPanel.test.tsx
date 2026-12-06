@@ -6,6 +6,8 @@ import { DEFAULT_CALLING_SANDBOX_VIEW } from "@/lib/callings/sandbox/sandboxView
 import type { SandboxEvent, SandboxWorkspace } from "@/lib/callings/sandbox/types";
 import { BASELINE, freshWorkspace, SandboxHarness } from "@/tests/components/callingSandbox/sandboxHarness";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 // ITER-060 cs3: the calling sandbox's plan box — cutting the timeline, D2's skipped moves, when
 // Finalize is allowed, and the lock. Made-up names only.
 
@@ -35,15 +37,16 @@ function started(history: SandboxEvent[], rest: Partial<SandboxWorkspace> = {}, 
 function renderPlan(initial: SandboxWorkspace, requireUnlocked: () => boolean = () => true) {
   const onChange = vi.fn<(workspace: SandboxWorkspace) => void>();
   const onReopenCalling = vi.fn<(callingId: string | null) => void>();
+  const onSend = vi.fn<() => void>();
   render(
     <SandboxHarness
       initial={initial}
       onChange={onChange}
-      panel={(props) => <PlanPanel {...props} requireUnlocked={requireUnlocked} onReopenCalling={onReopenCalling} />}
+      panel={(props) => <PlanPanel {...props} requireUnlocked={requireUnlocked} onReopenCalling={onReopenCalling} onSend={onSend} />}
     />,
   );
   const latest = () => onChange.mock.calls[onChange.mock.calls.length - 1]?.[0];
-  return { latest, onReopenCalling };
+  return { latest, onReopenCalling, onSend };
 }
 
 function openMove(name: RegExp) {
@@ -134,6 +137,7 @@ describe("PlanPanel", () => {
         initialView={DEFAULT_CALLING_SANDBOX_VIEW}
         wardTimezone="America/Denver"
         currentUserId="00000000-0000-4000-8000-000000000001"
+        recipients={[]}
       />,
     );
     const dialog = screen.getByText("This scenario is locked").closest("dialog") as HTMLDialogElement;

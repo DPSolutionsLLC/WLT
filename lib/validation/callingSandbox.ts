@@ -109,9 +109,21 @@ export const putWorkspaceSchema = z
   })
   .strict();
 
+export const NOT_A_SANDBOX_RECIPIENT = "Choose one of the other bishopric members.";
+
 export const sendScenarioSchema = z
   .object({
-    recipientUserId: z.uuid("Choose one of the other bishopric members."),
+    recipientUserId: z.uuid(NOT_A_SANDBOX_RECIPIENT),
+    scenario: sandboxScenarioSchema,
+    customCallings: z.array(sandboxCallingSchema).max(MAX_SANDBOX_CUSTOM_CALLINGS),
+  })
+  .strict();
+
+// What calling_sandbox_received.scenario holds (cs4): the scenario AND the custom callings it names,
+// because a received scenario replays against the receiver's sandbox, which has never seen the
+// sender's custom callings. One column, so a sent copy is one jsonb value under one size CHECK.
+export const receivedPayloadSchema = z
+  .object({
     scenario: sandboxScenarioSchema,
     customCallings: z.array(sandboxCallingSchema).max(MAX_SANDBOX_CUSTOM_CALLINGS),
   })

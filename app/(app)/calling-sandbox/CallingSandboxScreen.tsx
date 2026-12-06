@@ -10,24 +10,35 @@ import { PlanPanel } from "@/app/(app)/calling-sandbox/PlanPanel";
 import { PoolsPanel } from "@/app/(app)/calling-sandbox/PoolsPanel";
 import { ReceivedScenariosPanel } from "@/app/(app)/calling-sandbox/ReceivedScenariosPanel";
 import { ScenariosBrowser, type BrowserState } from "@/app/(app)/calling-sandbox/ScenariosBrowser";
+import { SendScenarioWindow, type SendTarget } from "@/app/(app)/calling-sandbox/SendScenarioWindow";
 import { StepOnePanel } from "@/app/(app)/calling-sandbox/StepOnePanel";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDeleteButton } from "@/components/ui/ConfirmDeleteButton";
 import { FormError } from "@/components/ui/FormError";
-import { buildModel } from "@/lib/callings/sandbox/display";
+import { buildModel, scenarioLabel } from "@/lib/callings/sandbox/display";
 import { indexSandbox, replay } from "@/lib/callings/sandbox/engine";
 import type { CallingSandboxView } from "@/lib/callings/sandbox/sandboxView";
 import type { ReceivedScenario } from "@/lib/callings/sandbox/store";
-import type { SandboxBaseline, SandboxWorkspace, SavedWorkspace } from "@/lib/callings/sandbox/types";
+import type {
+  SandboxBaseline,
+  SandboxRecipient,
+  SandboxScenario,
+  SandboxWorkspace,
+  SavedWorkspace,
+} from "@/lib/callings/sandbox/types";
 import {
+  addReceivedScenario,
   emptyWorkspace,
   goToSandboxHome,
+  hasReceivedScenario,
   reset,
   resumeBranch,
   unlock,
+  type IncomingScenario,
   type SandboxAction,
   type SandboxActionContext,
 } from "@/lib/callings/sandbox/workspaceActions";
+import { MAX_SANDBOX_BRANCHES } from "@/lib/validation/callingSandbox";
 
 // THE CALLING SANDBOX'S CLIENT ROOT (ITER-060 cs3, plans/calling-sandbox.md Task 8).
 //
@@ -50,6 +61,27 @@ const KEEPALIVE_BODY_LIMIT = 60_000;
 const SAVE_FAILED_MESSAGE = "Could not save your sandbox. Your changes are still on this screen — try again.";
 
 type SaveState = "idle" | "saved" | "saving" | "error" | "conflict";
+type SaveOutcome = "saved" | "busy" | "failed";
+
+const FLUSH_ATTEMPTS = 50;
+const FLUSH_WAIT_MS = 200;
+const ADD_SAVE_FAILED = "Could not save the copy into your sandbox, so it is still here. Try again.";
+const SANDBOX_FULL = `Your sandbox already holds ${MAX_SANDBOX_BRANCHES} scenarios. Delete one first.`;
+
+async function markReceived(id: string, action: "added" | "dismissed"): Promise<string | undefined> {
+  try {
+    const response = await fetch(`/api/calling-sandbox/received/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (response.ok) return undefined;
+    return await readErrorMessage(response, "Could not update the scenario. Please try again.");
+  } catch (error) {
+    console.error("Updating a received calling scenario failed", error);
+    return "Could not update the scenario. Check your connection and try again.";
+  }
+}
 
 function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
@@ -80,9 +112,17 @@ export type CallingSandboxScreenProps = {
   initialView: CallingSandboxView;
   wardTimezone: string;
   currentUserId: string;
+  recipients: SandboxRecipient[];
 };
 
-export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }: CallingSandboxScreenProps) {
+export function CallingSandboxScreen({
+  baseline,
+  initialWorkspace,
+  received,
+  initialView,
+  wardTimezone,
+  recipients,
+}: CallingSandboxScreenProps) {
   const [workspace, setWorkspace] = useState<SandboxWorkspace>(
     () => initialWorkspace.document ?? emptyWorkspace(newId),
   );
@@ -96,6 +136,8 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
   const [browser, setBrowser] = useState<BrowserState>({ open: false, filter: null });
   const [countTarget, setCountTarget] = useState<CountTarget | null>(null);
   const [lockOpen, setLockOpen] = useState(false);
+  const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
+  const [sendWindowKey, setSendWindowKey] = useState(0);
 
   const [saveState, setSaveState] = useState<SaveState>(initialWorkspace.version > 0 ? "saved" : "idle");
   const [saveMessage, setSaveMessage] = useState<string | undefined>();
@@ -113,12 +155,15 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
   const draft = useMemo(() => replay(index, workspace.live), [index, workspace.live]);
   const model = useMemo(() => buildModel(index, draft), [index, draft]);
 
-  const saveNow = useCallback(async (keepalive = false): Promise<void> => {
+  const saveNow = useCallback(async (keepalive = false): Promise<SaveOutcome> => {
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    if (!dirtyRef.current || savingRef.current || conflictRef.current) return;
+    if (conflictRef.current) return "failed";
+    if (savingRef.current) return "busy";
+    if (!dirtyRef.current) return "saved";
+    let outcome: SaveOutcome = "failed";
 
     const body = JSON.stringify({ baseVersion: versionRef.current, document: workspaceRef.current });
     savingRef.current = true;
@@ -136,19 +181,20 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
         conflictRef.current = true;
         setSaveState("conflict");
         setSaveMessage(await readErrorMessage(response, "This sandbox changed in another window. Reload to see the latest."));
-        return;
+        return "failed";
       }
       if (!response.ok) {
         dirtyRef.current = true;
         setSaveState("error");
         setSaveMessage(SAVE_FAILED_MESSAGE);
         console.error("Calling sandbox save failed", { status: response.status });
-        return;
+        return "failed";
       }
       const parsed = (await response.json()) as { version: number };
       versionRef.current = parsed.version;
       setSaveMessage(undefined);
       setSaveState(dirtyRef.current ? "saving" : "saved");
+      outcome = "saved";
     } catch (error) {
       dirtyRef.current = true;
       setSaveState("error");
@@ -159,7 +205,19 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
     }
 
     if (dirtyRef.current && !conflictRef.current) saveAgainRef.current();
+    return outcome;
   }, []);
+
+  // Saves what is on screen NOW and says whether it was kept. A save already in flight may predate the
+  // latest change, so it waits for that one and saves again.
+  const flushSave = useCallback(async (): Promise<boolean> => {
+    for (let attempt = 0; attempt < FLUSH_ATTEMPTS; attempt += 1) {
+      const outcome = await saveNow();
+      if (outcome !== "busy") return outcome === "saved";
+      await new Promise((resolve) => setTimeout(resolve, FLUSH_WAIT_MS));
+    }
+    return false;
+  }, [saveNow]);
 
   const scheduleSave = useCallback(() => {
     if (conflictRef.current) return;
@@ -239,6 +297,33 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
     });
   }
 
+  function openSend(scenario: SandboxScenario) {
+    setSendWindowKey((key) => key + 1);
+    setSendTarget({ scenario, label: scenarioLabel(index, scenario) });
+  }
+
+  // Order on Add (P3): the copy is saved into this person's own workspace FIRST, and only then marked
+  // added. A copy already present (an earlier Add whose mark failed) is just marked.
+  async function addReceived(item: ReceivedScenario): Promise<string | undefined> {
+    const current = workspaceRef.current;
+    if (!hasReceivedScenario(current, item.id)) {
+      if (current.branches.length >= MAX_SANDBOX_BRANCHES) return SANDBOX_FULL;
+      const incoming: IncomingScenario = {
+        receivedId: item.id,
+        senderUserId: item.senderUserId,
+        senderName: item.senderName,
+        senderFirstName: item.senderFirstName,
+        sentAt: item.sentAt,
+        label: item.label,
+        scenario: item.scenario,
+        customCallings: item.customCallings,
+      };
+      dispatch((workspaceNow, actionContext) => addReceivedScenario(workspaceNow, actionContext, incoming));
+    }
+    if (!(await flushSave())) return ADD_SAVE_FAILED;
+    return markReceived(item.id, "added");
+  }
+
   const scenarioCount = workspace.branches.length + (workspace.started ? 1 : 0);
 
   return (
@@ -299,7 +384,12 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
       ) : null}
       <FormError message={viewError} />
 
-      <ReceivedScenariosPanel />
+      <ReceivedScenariosPanel
+        received={received}
+        wardTimezone={wardTimezone}
+        onAdd={addReceived}
+        onDismiss={(item) => markReceived(item.id, "dismissed")}
+      />
 
       {workspace.started ? (
         <div key={uiEpoch} className="flex flex-col gap-5">
@@ -320,6 +410,7 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
             dispatch={dispatch}
             requireUnlocked={requireUnlocked}
             onReopenCalling={setExpandedCallingId}
+            onSend={() => openSend(workspace.live)}
           />
         </div>
       ) : (
@@ -346,6 +437,17 @@ export function CallingSandboxScreen({ baseline, initialWorkspace, initialView }
           if (!requireUnlocked()) return;
           dispatch((current, actionContext) => resumeBranch(current, actionContext, branchId));
         }}
+        onSend={(scenario) => {
+          setBrowser({ open: false, filter: null });
+          openSend(scenario);
+        }}
+      />
+      <SendScenarioWindow
+        key={`send-${sendWindowKey}`}
+        target={sendTarget}
+        customCallings={workspace.customCallings}
+        recipients={recipients}
+        onClose={() => setSendTarget(null)}
       />
       <LockDialog
         isOpen={lockOpen}

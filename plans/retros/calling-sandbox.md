@@ -37,6 +37,11 @@ files:
   - lib/auth/navigation.tsx
   - lib/validation/pageView.ts
   - types/domain.ts
+  - app/(app)/calling-sandbox/SendScenarioWindow.tsx
+  - app/api/calling-sandbox/sent/route.ts
+  - app/api/calling-sandbox/received/[id]/route.ts
+  - lib/notifications/triggerDefaults.ts
+  - supabase/seed/notification_triggers.sql
 related: [roster-decides-callings, roster-paste-import, zoom-general-link-and-event-invites]
 ---
 
@@ -117,3 +122,37 @@ show. Scenario 110 seeds a started sandbox with a parked branch and a stale move
   `calling_sandbox_saved` per pause, not per click. That is consistent with "every save is audited".
 - **Not walked:** a non-409 save failure (needs the network cut mid-save), and Q3's scenario name in
   the browser (unit test only).
+
+## cs4 — send a copy, Sent to you, the notification
+Files: `SendScenarioWindow.tsx` (new), `ReceivedScenariosPanel.tsx` (rewritten from cs3's placeholder),
+`CallingSandboxScreen.tsx`, `PlanPanel.tsx`, `ScenariosBrowser.tsx`, `page.tsx`,
+`app/api/calling-sandbox/sent/route.ts` (POST) and `received/[id]/route.ts` (PATCH),
+`lib/callings/sandbox/store.ts` and `workspaceActions.ts` (`scenarioForSending`, `addReceivedScenario`),
+`lib/validation/callingSandbox.ts` (`receivedPayloadSchema`, `NOT_A_SANDBOX_RECIPIENT`), and the
+`calling_sandbox_scenario_received` trigger in the three seed/default copies plus SPEC.md (migration
+110c already backfilled it). Scenario 111 walked by Claude 2026-12-06 at 375px.
+
+- **A sent copy carries the custom callings it names, in the existing jsonb column, with no
+  migration.** `calling_sandbox_received.scenario` stores `{ scenario, customCallings }`, read
+  back through `receivedPayloadSchema`. A custom calling with the same id and the same content is
+  reused on Add; a clashing id with different content is given a new id and every reference
+  (roots, plannedStarts, history, reportsTo) is remapped.
+- **Add saves first, then marks (P3).** The copy is dispatched into the receiver's workspace and
+  flushed (`flushSave()` waits out a save already running); only a successful save is followed by
+  `PATCH … { action: "added" }`. A failed save leaves the row with a sentence and never marks it; a
+  failed mark is recovered by pressing Add again, which sees the branch is already there
+  (`hasReceivedScenario`) and only marks.
+- **Nothing confidential leaves the sandbox.** The notification names only the sender; the audit
+  rows (`calling_sandbox_scenario_sent` / `_added` / `_dismissed`) carry ids and a move count, never
+  the label, a title or a member. A recipient must hold a bishopric calling in the ward
+  (`assertAssignableBishopricMember`), never the sender.
+- **Two defects found by the walk.** 111-D1: the send window's numeric `key` collided with the main
+  panel's `key={uiEpoch}` (both 0), logging React's duplicate-key error on every load; sibling keys
+  that count from zero must be prefixed. 111-D2: the scenario seed never called
+  `seedNotificationTriggers()`, so the first send stored no notification and nothing on screen said
+  so. **A harness scenario that checks a notification must seed the triggers.**
+- **Checklist written from the plan asked for an unreachable state again:** "open the notification
+  bell" — the bell is a placeholder until P12. Step 5 now reads the `notifications` row.
+- **Open from the walk review:** whether Add should open the copy straight away for somebody with no
+  sandbox yet (today it waits in Scenarios), and the Scenarios window saying "The live scenario is
+  marked" when an empty live scenario is not listed.
